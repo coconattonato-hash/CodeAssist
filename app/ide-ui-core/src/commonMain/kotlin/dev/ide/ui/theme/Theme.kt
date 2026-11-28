@@ -204,20 +204,20 @@ private val LightSyntax = SyntaxColors(
 
 private fun darkColors(accent: Color, accentStrong: Color) = CodeAssistColors(
     isDark = true,
-    bg = Color(0xFF161719),
-    editorBg = Color(0xFF1B1C1F),
-    consoleBg = Color(0xFF1B1C1F),
-    surface = Color(0xFF232428),
-    surface2 = Color(0xFF2B2C31),
-    surface3 = Color(0xFF34353B),
-    textPrimary = Color(0xFFE9E9EC),
-    textSecondary = Color(0xFFA0A1AA),
-    textTertiary = Color(0xFF6F7079),
+    bg = Color(0xFF262626),
+    editorBg = Color(0xFF1E1E1E),
+    consoleBg = Color(0xFF232323),
+    surface = Color(0xFF2B2B2B),
+    surface2 = Color(0xFF323232),
+    surface3 = Color(0xFF3A3A3A),
+    textPrimary = Color(0xFFDCDCDC),
+    textSecondary = Color(0xFFA9A9A9),
+    textTertiary = Color(0xFF777777),
     textOnAccent = Color(0xFFFFFFFF),
     separator = Color.White.copy(alpha = 0.09f),
     separatorStrong = Color.White.copy(alpha = 0.14f),
     hairline = Color.White.copy(alpha = 0.07f),
-    gutterText = Color(0xFF5B5C64),
+    gutterText = Color(0xFF5F5F5F),
     currentLine = Color.White.copy(alpha = 0.045f),
     selection = accent.copy(alpha = 0.34f),
     accent = accent,
@@ -232,9 +232,9 @@ private fun darkColors(accent: Color, accentStrong: Color) = CodeAssistColors(
     gitModified = Color(0xFFFFC44D),
     gitDeleted = Color(0xFFFF6B63),
     gitUntracked = Color(0xFF5AC8E0),
-    glassThin = Color(0xFF1C1D21).copy(alpha = 0.55f),
-    glassReg = Color(0xFF1E1F24).copy(alpha = 0.72f),
-    glassThick = Color(0xFF18191C).copy(alpha = 0.86f),
+    glassThin = Color(0xFF232323).copy(alpha = 0.55f),
+    glassReg = Color(0xFF262626).copy(alpha = 0.72f),
+    glassThick = Color(0xFF1E1E1E).copy(alpha = 0.86f),
     glassEdge = Color.White.copy(alpha = 0.10f),
     glassEdgeTop = Color.White.copy(alpha = 0.16f),
     scrim = Color.Black.copy(alpha = 0.5f),
@@ -436,6 +436,25 @@ private fun CodeAssistColors.schemeDefaults(): SchemeDefaults = SchemeDefaults(
     }
 )
 
+/**
+ * Photoshop-style dark neutrals: pure grays (no hue tint) for every surface, outline and text role, laid over
+ * whatever scheme the accent produced. Only the accent-bearing roles (primary, tertiary, error and their
+ * containers) keep the accent's color, so changing the accent in Settings recolors highlights but never the
+ * gray chrome. Dark mode only; a plugin-shipped app theme is left exactly as the plugin defined it.
+ */
+private fun ColorScheme.withPhotoshopNeutrals(): ColorScheme = copy(
+    background = Color(0xFF262626), onBackground = Color(0xFFDCDCDC),
+    surface = Color(0xFF262626), onSurface = Color(0xFFDCDCDC),
+    surfaceVariant = Color(0xFF3A3A3A), onSurfaceVariant = Color(0xFFA9A9A9),
+    surfaceDim = Color(0xFF1F1F1F), surfaceBright = Color(0xFF444444),
+    surfaceContainerLowest = Color(0xFF1B1B1B), surfaceContainerLow = Color(0xFF2A2A2A),
+    surfaceContainer = Color(0xFF2F2F2F), surfaceContainerHigh = Color(0xFF353535),
+    surfaceContainerHighest = Color(0xFF3C3C3C),
+    outline = Color(0xFF666666), outlineVariant = Color(0xFF404040),
+    secondaryContainer = Color(0xFF3E3E3E), onSecondaryContainer = Color(0xFFE6E6E6),
+    inverseSurface = Color(0xFFDCDCDC), inverseOnSurface = Color(0xFF262626),
+)
+
 @Composable
 fun CodeAssistTheme(
     dark: Boolean = true,
@@ -462,7 +481,8 @@ fun CodeAssistTheme(
     val fromSeed = remember(seedColor, dark) { seedColor?.let { expressiveColorSchemeFromSeed(it, dark) } }
     val fallback = remember(dark, accent) { expressiveColorScheme(accent, dark) }
     val fromPlugin = remember(appTheme, dark) { appTheme?.let { appThemeColorScheme(it, dark) } }
-    val scheme = fromPlugin ?: fromSeed ?: (if (useDynamic) wallpaper else null) ?: fallback
+    val accentScheme = fromSeed ?: (if (useDynamic) wallpaper else null) ?: fallback
+    val scheme = fromPlugin ?: if (dark) accentScheme.withPhotoshopNeutrals() else accentScheme
 
     val base = remember(dark, accent) { caColors(dark, accent) }
     val bridgedBase = remember(base, scheme) { base.bridgedTo(scheme) }

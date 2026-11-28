@@ -19,10 +19,10 @@ data class IdeSettings(
     val themeMode: String = THEME_DARK,
     /** The interface language as a BCP 47 tag from [LANGUAGES], or [LANGUAGE_SYSTEM] to follow the device. */
     val language: String = LANGUAGE_SYSTEM,
-    /** [ACCENT_LIME] (the default), [ACCENT_VIOLET], [ACCENT_TEAL], [ACCENT_ORANGE], [ACCENT_PUMPKIN], [ACCENT_AURORA], or [ACCENT_CUSTOM]. */
-    val accent: String = ACCENT_LIME,
+    /** [ACCENT_CUSTOM] (the default, Photoshop blue), [ACCENT_LIME], [ACCENT_VIOLET], [ACCENT_TEAL], [ACCENT_ORANGE], [ACCENT_PUMPKIN], or [ACCENT_AURORA]. */
+    val accent: String = ACCENT_CUSTOM,
     /** Seed for [ACCENT_CUSTOM] — an `0xAARRGGBB` ARGB long. Ignored unless [accent] is custom. */
-    val accentColor: Long = 0xFF8B5CF6L,
+    val accentColor: Long = 0xFF2D8CEBL,
     /** Keep tool window header actions visible at all times (off = only while a tool window is hovered or
      *  active, IntelliJ-style). Pointer hosts only; touch always shows them. */
     val alwaysShowToolWindowActions: Boolean = false,
