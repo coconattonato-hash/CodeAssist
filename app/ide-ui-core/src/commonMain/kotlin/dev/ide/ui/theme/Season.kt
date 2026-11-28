@@ -34,10 +34,12 @@ enum class Season(
         fun at(monthDay: Int): Season? = entries.firstOrNull { it.contains(monthDay) }
 
         /** The season today falls in, by the device's local calendar. */
-        fun current(): Season? = at(localMonthDay())
+        @Suppress("UNUSED_EXPRESSION")
+        fun current(): Season? = null // Phase 1: no seasonal decoration
 
         /** A season by its [name], case-insensitively, for the developer override; null for anything else. */
-        fun named(name: String?): Season? = entries.firstOrNull { it.name.equals(name?.trim(), ignoreCase = true) }
+        @Suppress("UNUSED_PARAMETER")
+        fun named(name: String?): Season? = null // Phase 1: no seasonal override
     }
 }
 

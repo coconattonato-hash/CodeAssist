@@ -571,7 +571,7 @@ val bundleComposeDrawablesAsset = tasks.register<Copy>("bundleComposeDrawablesAs
 // The App id reaches the manifest through the `admobAppId` placeholder; the unit ids are BuildConfig fields
 // AndroidAdHost reads. One native ad unit serves every placement that has no unit of its own (see below).
 /** The Cloudflare Worker that serves CodeAssist Free AI (see supabase/cloudflare/ai-proxy). */
-val DEFAULT_AI_PROXY_URL = "https://codeassist-ai-proxy.lucena-tyronscott.workers.dev"
+val DEFAULT_AI_PROXY_URL = "" // Phase 1: no hosted AI proxy
 
 val adsProperties = Properties().apply {
     val f = rootProject.file("ads.properties")
@@ -698,7 +698,7 @@ android {
         // tables. An empty URL leaves both features wired but inert (analytics falls back to the no-op
         // service; the store falls back to the bundled catalog), so a fork can build with no endpoint.
         // Analytics collection still never happens without the user's explicit consent.
-        val defaultSupabaseUrl = "https://lqlpkeummmmglikumotx.supabase.co"
+        val defaultSupabaseUrl = "" // Phase 1: no telemetry or store backend
         val supabaseUrl = (findProperty("SUPABASE_URL") as String?) ?: System.getenv("SUPABASE_URL")
             ?: defaultSupabaseUrl
         val supabaseKey = (findProperty("SUPABASE_KEY") as String?) ?: System.getenv("SUPABASE_KEY")
@@ -726,7 +726,7 @@ android {
         // signing certificate it is, and the backend records the answer: that is how it tells an official build
         // from a modified one. Not a secret, and it is useless without the backend's service account. Blank
         // turns the check off, which is what a build pointed at its own endpoint gets unless it sets one.
-        val defaultPlayIntegrityProject = "114115428236"
+        val defaultPlayIntegrityProject = "" // Phase 1: no Play Integrity
         val playIntegrityProject = (findProperty("PLAY_INTEGRITY_PROJECT") as String?)
             ?: System.getenv("PLAY_INTEGRITY_PROJECT")
             ?: if (supabaseUrl == defaultSupabaseUrl) defaultPlayIntegrityProject else ""
@@ -737,7 +737,7 @@ android {
         // thing that compiles and runs a submission. Blank leaves the tab readable and submitting
         // disabled, which is what a fork with no judge of its own should get.
         val judgeUrl = (findProperty("JUDGE_URL") as String?) ?: System.getenv("JUDGE_URL")
-            ?: "https://codeassist-judge.vercel.app"
+            ?: "" // Phase 1: no challenge judge
         buildConfigField("String", "JUDGE_URL", "\"$judgeUrl\"")
         // CodeAssist Free AI's primary proxy (a Cloudflare Worker); the Supabase `ai-proxy` function is its fallback.
         // Blank uses the Supabase function alone.
@@ -750,7 +750,7 @@ android {
         // (supabase/cloudflare/store-files), not the bucket's r2.dev address: Cloudflare rate-limits r2.dev, and a
         // throttled read falls back to Supabase, whose egress is what the mirror exists to save.
         val storeMediaUrl = (findProperty("STORE_MEDIA_URL") as String?) ?: System.getenv("STORE_MEDIA_URL")
-            ?: "https://codeassist-store-files.lucena-tyronscott.workers.dev"
+            ?: "" // Phase 1: no store files host
         buildConfigField("String", "STORE_MEDIA_URL", "\"$storeMediaUrl\"")
 
         // AdMob defaults = Google TEST ids. Debug inherits these as-is; `release` overrides to the real ids
