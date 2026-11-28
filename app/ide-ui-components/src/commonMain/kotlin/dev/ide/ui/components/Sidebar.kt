@@ -228,6 +228,8 @@ fun ActivityRail(
      *  at the foot of the left stripe). Tapping one calls [onSelect] too. */
     bottomPanels: List<SidebarPanel> = emptyList(),
     bottomSelectedId: String? = null,
+    /** More windows to draw as selected: a button here can open its pane on the other side of the editor. */
+    alsoSelectedIds: Set<String> = emptySet(),
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     CompositionLocalProvider(LocalRailSide provides side) {
@@ -262,7 +264,7 @@ fun ActivityRail(
                             header?.invoke(this)
                             panels.forEach { panel ->
                                 StripeButton(
-                                    panel.icon, withShortcut(panel.title, panel.id), active = panel.id == selectedId,
+                                    panel.icon, withShortcut(panel.title, panel.id), active = panel.id == selectedId || panel.id in alsoSelectedIds,
                                     drag = DraggedToolWindow(panel.id, panel.title, panel.icon), busy = panel.busy,
                                     badge = panel.badge,
                                 ) { onSelect(panel.id) }

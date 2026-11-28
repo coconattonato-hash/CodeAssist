@@ -501,13 +501,10 @@ class IdeUiState(
     /** The side [id] docks on: where the user moved it, else its natural side. */
     fun sideOf(id: String): ToolWindowSide = movedTo[id] ?: defaultSide(id)
 
-    /** Where a window docks until the user moves it: the console windows (build, run, logs) on the right and
-     *  the plugin tool windows that dock right (AI, notifications) on the left rail, so the wide layout
-     *  keeps its buttons on the left and its console beside the editor. */
-    private fun defaultSide(id: String): ToolWindowSide = when (naturalSide(id)) {
-        ToolWindowSide.Bottom -> ToolWindowSide.Right
-        ToolWindowSide.Right -> ToolWindowSide.Left
-        else -> ToolWindowSide.Left
+    /** Where a window's pane opens until the user moves it: the console windows (build, run, logs) open on the
+     *  right like the plugin windows (AI, notifications), so one pane column serves them all. */
+    private fun defaultSide(id: String): ToolWindowSide = naturalSide(id).let {
+        if (it == ToolWindowSide.Bottom) ToolWindowSide.Right else it
     }
 
     /** The window showing on [side], or null when that side is collapsed. */

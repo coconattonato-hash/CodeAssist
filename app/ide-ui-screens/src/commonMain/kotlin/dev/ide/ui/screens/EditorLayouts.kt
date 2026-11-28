@@ -491,11 +491,15 @@ internal fun ExpandedLayout(
                 if (!state.zenMode) Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     if (!state.zenMode) ActivityRail(
-                        panels = leftWindows,
+                        // Every tool button lives on this one stripe; the right-docked ones (AI, notifications,
+                        // build, run, logs) only open their pane on the right, so that side stays empty
+                        // until one is open.
+                        panels = leftWindows + rightWindows.filter { it.id !in ToolWindowIds.BOTTOM },
                         selectedId = state.shownOn(ToolWindowSide.Left),
+                        alsoSelectedIds = setOfNotNull(state.shownOn(ToolWindowSide.Right)),
                         onSelect = toggle,
                         side = RailSide.Left,
-                        bottomPanels = bottomWindows,
+                        bottomPanels = bottomWindows + rightWindows.filter { it.id in ToolWindowIds.BOTTOM },
                         bottomSelectedId = state.shownOn(ToolWindowSide.Bottom),
                         footer = {
                             RailDivider()
@@ -520,7 +524,7 @@ internal fun ExpandedLayout(
                     }
                     // The right stripe shows while a window docks on the right, unless the user hid it (Settings >
                     // Appearance brings it back). During a drag it shows anyway, as a place to drop on.
-                    if (!state.zenMode && ((rightWindows.isNotEmpty() && state.rightStripeVisible) || drag.dragging != null)) {
+                    if (!state.zenMode && drag.dragging != null) {
                         ActivityRail(
                             panels = rightWindows,
                             selectedId = state.shownOn(ToolWindowSide.Right),
