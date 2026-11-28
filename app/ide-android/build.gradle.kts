@@ -1327,38 +1327,8 @@ dependencies {
     implementation(compose.material3)
     implementation(compose.ui)
     implementation(libs.androidx.activity.compose)
-    // AdMob native ads (Android launcher only), rendered through the AdHost seam. The ads SDK and the mediation
-    // network SDKs run on protobuf LITE, which they get: bundletool's full protobuf is relocated (:art-compat).
-    // FCM, for push notifications. Present unconditionally so the messaging code compiles in every
-    // checkout; without google-services.json the SDK has no project to talk to and stays dormant, which
-    // is exactly what a contributor's build should do.
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.messaging)
-
-    // Play Integrity: the token the backend's `attest` function decodes (PlayIntegrityAttestor).
-    implementation(libs.play.integrity)
-    implementation(libs.play.services.ads)
-    // Play services (ads, base, basement) still declare androidx.fragment 1.0/1.1, which Play Console flags as
-    // an outdated SDK. Nothing here uses fragments; this only lifts the resolved version.
+    // Phase 2: AdMob, mediation adapters, UMP, Firebase push and Play Integrity were removed.
     implementation(libs.androidx.fragment)
-    // UMP/GDPR consent (User Messaging Platform). Gathered on launch BEFORE MobileAds.initialize, so EEA/UK
-    // users see a certified consent form and personalized-ad fill isn't blocked. See AdConsentManager.
-    implementation(libs.user.messaging.platform)
-    // AdMob mediation adapters — Meta / Pangle / Mintegral bid against AdMob to fill the same NATIVE slots
-    // (higher eCPM via competition; no new placements). Only native-capable networks are wired. Each pulls its
-    // network SDK transitively; their SDKs may add transitive collisions that only surface at dex time — so a full assemble must be re-verified
-    // when bumping these. Console-side mediation groups + per-network onboarding are configured in AdMob.
-    implementation(libs.admob.mediation.meta)
-    implementation(libs.admob.mediation.pangle)
-    implementation(libs.admob.mediation.mintegral)
-    // Unity Ads: banner + interstitial demand only (it has no native format). Its SDK needs protobuf lite
-    // (protobuf-kotlin-lite -> protobuf-javalite): against full protobuf its classes fail ART verification and
-    // it never bids.
-    implementation(libs.admob.mediation.unity)
-    implementation(libs.unity.ads)
-    // AppLovin: interstitial + rewarded demand only (no native since its adapter 9.14.4.0). It does nothing
-    // until AppLovin is added as a bidding source in AdMob and mapped to those units with the account's SDK key.
-    implementation(libs.admob.mediation.applovin)
     // FileProvider (androidx.core.content.FileProvider) — hands other apps content:// URIs to our
     // app-private project files for Share / "Open with", and grants read access on inbound intents.
     implementation(libs.androidx.core)

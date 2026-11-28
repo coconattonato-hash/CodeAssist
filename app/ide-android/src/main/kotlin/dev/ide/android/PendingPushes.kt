@@ -1,55 +1,8 @@
 package dev.ide.android
 
 import android.content.Context
-import com.google.firebase.messaging.FirebaseMessagingService
-import com.google.firebase.messaging.RemoteMessage
 import dev.ide.ui.backend.UiNotification
 import dev.ide.ui.backend.UiNotificationKind
-
-/**
- * Receives push messages.
- *
- * The messages are **data-only** by design (see `supabase/functions/push/index.ts`): FCM's own
- * `notification` block would draw a tray entry the app never learns about, so the in-app notification
- * center would disagree with what the user actually saw. Building it here keeps one record.
- *
- * The hard part is that this runs when the app is dead. FCM wakes the process for a data message, and the
- * IDE's engine, which owns the notification center, may not exist and is far too heavy to boot for one
- * notification. So this does the user-visible half immediately (the tray entry) and parks the payload for
- * the engine to fold into its list on the next launch. See [PendingPushes].
- */
-internal class CodeAssistMessagingService : FirebaseMessagingService() {
-
-    override fun onMessageReceived(message: RemoteMessage) {
-        val data = message.data
-        val title = data["title"]?.takeIf { it.isNotBlank() } ?: return
-        val notification = UiNotification(
-            id = data["dedupeKey"] ?: "push-${System.currentTimeMillis()}",
-            kind = kindOf(data["kind"]),
-            title = title,
-            body = data["body"],
-            timestampMs = System.currentTimeMillis(),
-            target = NotificationTargets.of(data["targetType"], data["targetId"]),
-            key = data["dedupeKey"],
-        )
-        PendingPushes.add(this, notification)
-        // The presenter decides whether this kind is worth a tray entry, exactly as it does for one raised
-        // in-app: arriving by push does not make a notification more important than it is.
-        AndroidNotificationPresenter(applicationContext).present(notification)
-    }
-
-    /**
-     * A rotated token is only useful once the backend knows it, and this can fire with no engine running,
-     * so it is stored and registered by the next bootstrap.
-     */
-    override fun onNewToken(token: String) {
-        PendingPushes.storeToken(this, token)
-    }
-
-    private fun kindOf(name: String?): UiNotificationKind =
-        UiNotificationKind.entries.firstOrNull { it.name == name } ?: UiNotificationKind.SYSTEM
-
-}
 
 /**
  * Pushes that arrived with no engine to put them in, and the current FCM token.

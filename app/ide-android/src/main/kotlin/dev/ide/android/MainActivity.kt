@@ -66,9 +66,6 @@ open class MainActivity : ComponentActivity() {
     /** Android file/SAF/FileProvider plumbing (byte-level import / share / export / install / reveal). */
     private val fileOps by lazy { AndroidFileOps(this) }
 
-    /** UMP consent flow (gathers ad consent before AdMob init; drives the "Manage ad consent" Settings entry). */
-    private val adConsent by lazy { AdConsentManager(this) }
-
     @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
     private fun shareResourceContext() = org.jetbrains.compose.resources.setResourceReaderAndroidContext(applicationContext)
 
@@ -99,9 +96,6 @@ open class MainActivity : ComponentActivity() {
     /** Whether the user has a project open in the editor, as the shared UI reports it. A source file handed in
      *  by "Open with" goes into that project, and waits while there is none. */
     private val projectOpen = mutableStateOf(false)
-
-    /** Whether the UMP consent flow has settled (success or failure). Ads wait for it, see [ADS_STARTUP_DELAY_MS]. */
-    private val adConsentResolved = mutableStateOf(false)
 
     /** Where the system splash put its icon, once it hands over (API 31+); see [handOverSplash]. */
     private val splashIcon = mutableStateOf<SplashIcon?>(null)
