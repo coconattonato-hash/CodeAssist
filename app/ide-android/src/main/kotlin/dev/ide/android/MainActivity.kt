@@ -14,6 +14,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -106,12 +109,30 @@ open class MainActivity : ComponentActivity() {
     /** Whether the in-app splash has faded out. */
     private val splashDone = mutableStateOf(false)
 
+    /**
+     * Fullscreen: hides the status bar and the navigation bar. A swipe from the screen edge brings them back
+     * for a moment (transient), then they hide again. The keyboard (IME) is not a system bar, so typing is
+     * unaffected.
+     */
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** The system shows the bars again after a dialog, the keyboard or app switching; hide them whenever focus returns. */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge-to-edge with default (auto) bar styles; the system-bar ICON appearance is then driven reactively
         // by the app theme via `PlatformSystemBars` (light icons in dark mode, dark icons in light mode) — a fixed
         // `SystemBarStyle.dark` here forced light icons even in light mode.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        hideSystemBars()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener(::handOverSplash)
         // Compose resources find their Context through a ContentProvider, and providers only start in the app's
         // main process. The plugin sandbox runs this activity in its own process, where every stringResource()
