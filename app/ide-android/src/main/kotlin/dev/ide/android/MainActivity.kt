@@ -152,6 +152,7 @@ open class MainActivity : ComponentActivity() {
         // ad consent either.
         // Phase 1: ads removed; no consent flow.
 
+        dev.ide.ui.theme.colors.BuiltInAppThemes.registerAll()
         setContent {
             var backend by remember { mutableStateOf<IdeBackend?>(null) }
             var error by remember { mutableStateOf<String?>(null) }

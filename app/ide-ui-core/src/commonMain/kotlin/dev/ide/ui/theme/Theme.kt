@@ -485,7 +485,16 @@ fun CodeAssistTheme(
     val scheme = fromPlugin ?: if (dark) accentScheme.withPhotoshopNeutrals() else accentScheme
 
     val base = remember(dark, accent) { caColors(dark, accent) }
-    val bridgedBase = remember(base, scheme) { base.bridgedTo(scheme) }
+    val themeRoles = remember(appTheme, dark) { appTheme?.roles(dark).orEmpty() }
+    val bridgedBase = remember(base, scheme, themeRoles) {
+        var b = base.bridgedTo(scheme)
+        themeRoles["editorBackground"]?.let { b = b.copy(editorBg = it) }
+        themeRoles["consoleBackground"]?.let { b = b.copy(consoleBg = it) }
+        themeRoles["glassTint"]?.let {
+            b = b.copy(glassThin = it.copy(alpha = 0.55f), glassReg = it.copy(alpha = 0.72f), glassThick = it.copy(alpha = 0.86f))
+        }
+        b
+    }
     // Resolving the scheme is a walk up every attribute's fallback chain, so it happens here, once per
     // theme change, and never in the editor's draw path. The registry version is a key so attributes
     // registered after the first composition are picked up on the next one rather than at the next launch.
