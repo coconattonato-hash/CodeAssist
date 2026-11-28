@@ -1,0 +1,139 @@
+diff --git a/app/ide-android/build.gradle.kts b/app/ide-android/build.gradle.kts
+index dc05125..d292dd9 100644
+--- a/app/ide-android/build.gradle.kts
++++ b/app/ide-android/build.gradle.kts
+@@ -571,7 +571,7 @@ val bundleComposeDrawablesAsset = tasks.register<Copy>("bundleComposeDrawablesAs
+ // The App id reaches the manifest through the `admobAppId` placeholder; the unit ids are BuildConfig fields
+ // AndroidAdHost reads. One native ad unit serves every placement that has no unit of its own (see below).
+ /** The Cloudflare Worker that serves CodeAssist Free AI (see supabase/cloudflare/ai-proxy). */
+-val DEFAULT_AI_PROXY_URL = "https://codeassist-ai-proxy.lucena-tyronscott.workers.dev"
++val DEFAULT_AI_PROXY_URL = "" // Phase 1: no hosted AI proxy
+ 
+ val adsProperties = Properties().apply {
+     val f = rootProject.file("ads.properties")
+@@ -698,7 +698,7 @@ android {
+         // tables. An empty URL leaves both features wired but inert (analytics falls back to the no-op
+         // service; the store falls back to the bundled catalog), so a fork can build with no endpoint.
+         // Analytics collection still never happens without the user's explicit consent.
+-        val defaultSupabaseUrl = "https://lqlpkeummmmglikumotx.supabase.co"
++        val defaultSupabaseUrl = "" // Phase 1: no telemetry or store backend
+         val supabaseUrl = (findProperty("SUPABASE_URL") as String?) ?: System.getenv("SUPABASE_URL")
+             ?: defaultSupabaseUrl
+         val supabaseKey = (findProperty("SUPABASE_KEY") as String?) ?: System.getenv("SUPABASE_KEY")
+@@ -726,7 +726,7 @@ android {
+         // signing certificate it is, and the backend records the answer: that is how it tells an official build
+         // from a modified one. Not a secret, and it is useless without the backend's service account. Blank
+         // turns the check off, which is what a build pointed at its own endpoint gets unless it sets one.
+-        val defaultPlayIntegrityProject = "114115428236"
++        val defaultPlayIntegrityProject = "" // Phase 1: no Play Integrity
+         val playIntegrityProject = (findProperty("PLAY_INTEGRITY_PROJECT") as String?)
+             ?: System.getenv("PLAY_INTEGRITY_PROJECT")
+             ?: if (supabaseUrl == defaultSupabaseUrl) defaultPlayIntegrityProject else ""
+@@ -737,7 +737,7 @@ android {
+         // thing that compiles and runs a submission. Blank leaves the tab readable and submitting
+         // disabled, which is what a fork with no judge of its own should get.
+         val judgeUrl = (findProperty("JUDGE_URL") as String?) ?: System.getenv("JUDGE_URL")
+-            ?: "https://codeassist-judge.vercel.app"
++            ?: "" // Phase 1: no challenge judge
+         buildConfigField("String", "JUDGE_URL", "\"$judgeUrl\"")
+         // CodeAssist Free AI's primary proxy (a Cloudflare Worker); the Supabase `ai-proxy` function is its fallback.
+         // Blank uses the Supabase function alone.
+@@ -750,7 +750,7 @@ android {
+         // (supabase/cloudflare/store-files), not the bucket's r2.dev address: Cloudflare rate-limits r2.dev, and a
+         // throttled read falls back to Supabase, whose egress is what the mirror exists to save.
+         val storeMediaUrl = (findProperty("STORE_MEDIA_URL") as String?) ?: System.getenv("STORE_MEDIA_URL")
+-            ?: "https://codeassist-store-files.lucena-tyronscott.workers.dev"
++            ?: "" // Phase 1: no store files host
+         buildConfigField("String", "STORE_MEDIA_URL", "\"$storeMediaUrl\"")
+ 
+         // AdMob defaults = Google TEST ids. Debug inherits these as-is; `release` overrides to the real ids
+diff --git a/app/ide-android/src/main/kotlin/dev/ide/android/MainActivity.kt b/app/ide-android/src/main/kotlin/dev/ide/android/MainActivity.kt
+index 82ef9a6..c0e21d2 100644
+--- a/app/ide-android/src/main/kotlin/dev/ide/android/MainActivity.kt
++++ b/app/ide-android/src/main/kotlin/dev/ide/android/MainActivity.kt
+@@ -30,6 +30,7 @@ import dev.ide.ui.editor.preview.OffscreenPreviewRenderer
+ import dev.ide.ui.ext.AppKeys
+ import dev.ide.ui.ext.PreviewSnapshots
+ import dev.ide.android.preview.SurfaceComposer
++import dev.ide.ui.backend.AdHost
+ import dev.ide.ui.backend.FileActions
+ import dev.ide.ui.backend.IdeBackend
+ import kotlinx.coroutines.Dispatchers
+@@ -128,7 +129,7 @@ open class MainActivity : ComponentActivity() {
+         // (see the LaunchedEffect below the ad host).
+         // The plugin sandbox (this activity's subclass, in its own process) shows no ads, so it asks for no
+         // ad consent either.
+-        if (!inSandbox) adConsent.gather(this) { adConsentResolved.value = true }
++        // Phase 1: ads removed; no consent flow.
+ 
+         setContent {
+             var backend by remember { mutableStateOf<IdeBackend?>(null) }
+@@ -309,36 +310,8 @@ open class MainActivity : ComponentActivity() {
+                 }
+             }
+ 
+-            // Android advertising bridge (native ads via AdMob + mediation). The consent hooks drive the
+-            // Settings "Manage ad consent" entry (UMP privacy options) and reopen the form on request.
+-            val adHost = remember {
+-                AndroidAdHost(
+-                    privacyOptionsRequiredProvider = { adConsent.privacyOptionsRequired },
+-                    onShowPrivacyOptions = { adConsent.showPrivacyOptions(this@MainActivity) },
+-                    // The full-screen build interstitial needs the foreground Activity to show().
+-                    activityProvider = { this@MainActivity },
+-                    // `lastUpdateTime` changes on a fresh install and on every update, and is identical across
+-                    // launches in between — the shared AdController turns ads back on once per new value.
+-                    installStamp = runCatching {
+-                        packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+-                    }.getOrNull(),
+-                )
+-            }
+-            // Pooled native ads hold this Activity's context; destroy them with it.
+-            DisposableEffect(adHost) { onDispose { adHost.close() } }
+-            // Start the Ads SDK only after the engine is up and launch has had time to settle. Initializing it
+-            // and loading the first ad stand up a WebView and run SDK work on the main thread, about a second of
+-            // dropped frames that used to land exactly while the project was opening. Slots shown before this
+-            // wait (see AndroidAdHost.start); one that is gone by then never requests.
+-            val engineUp = backend != null
+-            LaunchedEffect(engineUp, adConsentResolved.value) {
+-                if (!engineUp || !adConsentResolved.value || inSandbox) return@LaunchedEffect
+-                delay(ADS_STARTUP_DELAY_MS)
+-                // Off the main thread, as the SDK asks: initialize() loads WebView classes and builds package
+-                // contexts synchronously before its async part, and that stall showed up in ANR reports.
+-                if (adConsent.canRequestAds) withContext(Dispatchers.IO) { initAds(applicationContext) }
+-                adHost.start()
+-            }
++            // Phase 1: no advertising. AdHost.None means every ad slot renders nothing.
++            val adHost: AdHost = AdHost.None
+ 
+             // A `.caproj` package or a `.zip` handed in via "Open with" goes to project import (a package's preview,
+             // or the project inside the zip); any other inbound file is copied into the open project's first
+diff --git a/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/FeatureFlags.kt b/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/FeatureFlags.kt
+index 9f7f2e2..1cccae7 100644
+--- a/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/FeatureFlags.kt
++++ b/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/FeatureFlags.kt
+@@ -11,5 +11,5 @@ object FeatureFlags {
+      * from users: while off, the project picker renders on its own with no bottom navigation bar. Runtime
+      * override: preference `feature.projectsStore` = "true".
+      */
+-    const val PROJECTS_STORE = true
++    const val PROJECTS_STORE = false
+ }
+diff --git a/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/theme/Season.kt b/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/theme/Season.kt
+index 9fbd984..779b5f6 100644
+--- a/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/theme/Season.kt
++++ b/app/ide-ui-core/src/commonMain/kotlin/dev/ide/ui/theme/Season.kt
+@@ -34,10 +34,12 @@ enum class Season(
+         fun at(monthDay: Int): Season? = entries.firstOrNull { it.contains(monthDay) }
+ 
+         /** The season today falls in, by the device's local calendar. */
+-        fun current(): Season? = at(localMonthDay())
++        @Suppress("UNUSED_EXPRESSION")
++        fun current(): Season? = null // Phase 1: no seasonal decoration
+ 
+         /** A season by its [name], case-insensitively, for the developer override; null for anything else. */
+-        fun named(name: String?): Season? = entries.firstOrNull { it.name.equals(name?.trim(), ignoreCase = true) }
++        @Suppress("UNUSED_PARAMETER")
++        fun named(name: String?): Season? = null // Phase 1: no seasonal override
+     }
+ }
+ 
