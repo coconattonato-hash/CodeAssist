@@ -499,7 +499,16 @@ class IdeUiState(
     }
 
     /** The side [id] docks on: where the user moved it, else its natural side. */
-    fun sideOf(id: String): ToolWindowSide = movedTo[id] ?: naturalSide(id)
+    fun sideOf(id: String): ToolWindowSide = movedTo[id] ?: defaultSide(id)
+
+    /** Where a window docks until the user moves it: the console windows (build, run, logs) on the right and
+     *  the plugin tool windows that dock right (AI, notifications) on the left rail, so the wide layout
+     *  keeps its buttons on the left and its console beside the editor. */
+    private fun defaultSide(id: String): ToolWindowSide = when (naturalSide(id)) {
+        ToolWindowSide.Bottom -> ToolWindowSide.Right
+        ToolWindowSide.Right -> ToolWindowSide.Left
+        else -> ToolWindowSide.Left
+    }
 
     /** The window showing on [side], or null when that side is collapsed. */
     fun shownOn(side: ToolWindowSide): String? = shownAt[side]
@@ -526,7 +535,7 @@ class IdeUiState(
     /** Dock [id] on [side] from now on (remembered across launches) and show it there. */
     fun moveToolWindow(id: String, side: ToolWindowSide) {
         hideToolWindow(id)
-        if (side == naturalSide(id)) movedTo.remove(id) else movedTo[id] = side
+        if (side == defaultSide(id)) movedTo.remove(id) else movedTo[id] = side
         backend.settings.setPreference(
             TOOL_WINDOW_SIDES_PREF,
             movedTo.entries.joinToString(",") { (k, v) -> "$k=${v.name}" },
