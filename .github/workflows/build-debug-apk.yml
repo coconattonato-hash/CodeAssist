@@ -1,4 +1,4 @@
-name: Phase 0 - Build debug APK
+name: Build debug APK
 
 on:
   workflow_dispatch:
