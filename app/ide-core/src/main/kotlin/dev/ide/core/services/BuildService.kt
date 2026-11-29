@@ -806,15 +806,20 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         )
                     )
                 }
+                val release = v.name.equals("release", ignoreCase = true)
                 if (installer == null || installer.choosesTarget) add(
                     RunTaskOption(
-                        "assemble:${m.name}:${v.name}", "assemble$cap · ${m.name}", "android"
+                        "assemble:${m.name}:${v.name}",
+                        if (release) "Signed APK (release) · ${m.name}" else "assemble$cap · ${m.name}",
+                        "android",
                     )
                 )
                 // The signed Android App Bundle (.aab) for Play upload — available on desktop and device.
                 add(
                     RunTaskOption(
-                        "bundle:${m.name}:${v.name}", "bundle$cap (.aab) · ${m.name}", "android"
+                        "bundle:${m.name}:${v.name}",
+                        if (release) "Signed AAB / App Bundle (release) · ${m.name}" else "bundle$cap (.aab) · ${m.name}",
+                        "android",
                     )
                 )
             }

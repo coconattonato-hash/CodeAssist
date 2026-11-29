@@ -887,10 +887,12 @@ private fun RunControl(
         // and can wait on the Kotlin parser lock the indexer holds, which froze the UI when it ran on the tap.
         val scope = rememberCoroutineScope()
         fun showMenu(listed: List<RunTaskOption>) {
-            items = if (selected == null || listed.any { it.id == selected.id } || !RunGutter.stillApplies(selected, listed)) {
-                listed
+            // The signed release builds (APK / AAB) come first: they are the ones people hunt for.
+            val ordered = listed.sortedBy { if (it.label.startsWith("Signed ")) 0 else 1 }
+            items = if (selected == null || ordered.any { it.id == selected.id } || !RunGutter.stillApplies(selected, ordered)) {
+                ordered
             } else {
-                listOf(selected) + listed
+                listOf(selected) + ordered
             }
             open = true
         }
