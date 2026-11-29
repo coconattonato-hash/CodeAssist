@@ -91,6 +91,9 @@ import kotlinx.coroutines.withContext
  * effects and renders the active [EditorViewMode] (code / blocks / preview / split).
  */
 /** The Learn task banner while a lesson runs in this project, provided by [EditorScreen]; null otherwise. */
+/** Opens the signing-key manager from the editor's top bar; provided by the app's navigation, null where there is none. */
+val LocalOpenKeystoreManager = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+
 internal val LocalLessonBanner = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 @Composable
@@ -307,6 +310,7 @@ internal fun EditorCenter(
                 onUseWithClaude = if (claudeLink.available) {
                     { pluginNavigator(dev.ide.ui.backend.AgentService.SCREEN_USE_WITH_CLAUDE) }
                 } else null,
+                onOpenKeystores = LocalOpenKeystoreManager.current,
             )
             // Everything under the top bar: the editor proper. A wide layout lays it out between its tool-window
             // stripes and panes (via [frame]) so the bar spans the whole window above them, IntelliJ-style.

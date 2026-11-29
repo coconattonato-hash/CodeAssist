@@ -242,6 +242,8 @@ fun EditorTopBar(
     claudeLink: ClaudeLinkStatus = ClaudeLinkStatus.Off,
     /** Opens the "Use with Claude" screen, from the ⋯ menu and the chip; null where this build has no such screen. */
     onUseWithClaude: (() -> Unit)? = null,
+    /** Opens the signing-key manager (create / import keystores); the key button sits just left of Run. Null hides it. */
+    onOpenKeystores: (() -> Unit)? = null,
 ) {
     val dim = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
     // On a desktop window with a custom title bar, the wide bar IS the title bar (IntelliJ's main toolbar):
@@ -309,6 +311,7 @@ fun EditorTopBar(
                     IconButtonCa(CaIcons.redo, stringResource(Res.string.redo), onRedo, tint = if (canRedo) null else dim)
                 }
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
+                if (onOpenKeystores != null) IconButtonCa(CaIcons.key, "Signing keys", onOpenKeystores)
                 RunControl(runTasks, onPickTask, selectedRunTask, compact = true)
                 EditorOverflowMenu(
                     onOpenPalette = onOpenPalette,
@@ -343,6 +346,7 @@ fun EditorTopBar(
                 }
                 IconButtonCa(CaIcons.command, stringResource(Res.string.edchrome_command_palette), onOpenPalette)
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
+                if (onOpenKeystores != null) IconButtonCa(CaIcons.key, "Signing keys", onOpenKeystores)
                 RunCluster(activeVariant, variants, onPickVariant, runTasks, onPickTask, selectedRunTask)
                 if (rightToolInBar && rightToolIconId != null) {
                     IconButtonCa(actionIcon(rightToolIconId), rightToolTitle, onToggleRightTool, Modifier.busyRing(rightToolBusy), active = rightToolOpen)

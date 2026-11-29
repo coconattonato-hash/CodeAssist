@@ -541,7 +541,9 @@ private fun AppRoute(
         // must not compose a screen whose backend throws "No project is open" (a wrong Back target did, in 3.40.0).
         Screen.Editor -> if (app.epoch <= 0) {
             LaunchedEffect(Unit) { app.navigateTo(Screen.Projects) }
-        } else EditorScreen(
+        } else androidx.compose.runtime.CompositionLocalProvider(
+            dev.ide.ui.screens.LocalOpenKeystoreManager provides { app.openKeystoreManager(Screen.Editor, inProject = true) },
+        ) { EditorScreen(
             state = state,
             onToggleTheme = { app.toggleTheme(dark) },
             onOpenHub = { app.openHub(Screen.Editor) },
@@ -574,7 +576,7 @@ private fun AppRoute(
                     )
                 }
             },
-        )
+        ) }
 
         Screen.Run -> RunScreen(
             backend = state.backend,
