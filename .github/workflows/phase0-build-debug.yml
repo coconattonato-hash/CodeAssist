@@ -23,6 +23,26 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
+      # A fixed signing key (repo secrets RECODE_KEYSTORE_B64 + RECODE_KEYSTORE_PASSWORD) lets each build install
+      # over the previous one. Without the secrets the build is signed with the throwaway debug key.
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.RECODE_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.RECODE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/recode.jks"
+            {
+              echo "RELEASE_STORE_FILE=$RUNNER_TEMP/recode.jks"
+              echo "RELEASE_STORE_PASSWORD=$KS_PASS"
+              echo "RELEASE_KEY_ALIAS=recode"
+              echo "RELEASE_KEY_PASSWORD=$KS_PASS"
+            } >> "$GITHUB_ENV"
+            echo "Signing with the fixed ReCode key."
+          else
+            echo "No signing secrets: using the debug key."
+          fi
+
       - name: Assemble debug APK
         run: ./gradlew :ide-android:assembleDebug --stacktrace --no-daemon
 
@@ -34,7 +54,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: codeassist-debug-apk
+          name: ReCode-debug-apk
           path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
 

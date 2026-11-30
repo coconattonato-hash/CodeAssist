@@ -674,7 +674,7 @@ android {
     defaultConfig {
         // The Play Store identity (immutable once published). The Kotlin source package (namespace,
         // above) stays dev.ide.android — that's an internal build detail, independent of applicationId.
-        applicationId = "com.tyron.code"
+        applicationId = "com.recode.app"
         // The real engine (project-model-impl/lang-jdt/...) leans on java.nio.file (Path/Files/walk),
         // which is API 26+. Targeting 26 keeps it native and avoids core-library desugaring complexity.
         minSdk = 26
@@ -841,6 +841,11 @@ android {
     }
 
     buildTypes {
+        // A fixed signing key (CI secrets) when one is configured, so every build installs over the last one and
+        // keeps its projects and keystores. Without it the debug build uses the throwaway debug key.
+        getByName("debug") {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         getByName("release") {
             // R8 shrinks the shipping build. The app reaches most of its toolchain (Kotlin compiler, IntelliJ
             // platform, JDT, D8/R8, bundletool) and the libraries user code links against by NAME, through

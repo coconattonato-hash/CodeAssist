@@ -205,6 +205,23 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
      */
 
 
+    /**
+     * Copies a finished release artifact to `Download/<app name>/` and the keystore that signed it to
+     * `Download/<app name>/keystore/`, so a release never lives only inside the app's private storage.
+     */
+    private fun exportRelease(module: Module, projectName: String, variant: String, artifact: java.nio.file.Path, log: (String) -> Unit) {
+        if (PublicExports.sink == null || !java.nio.file.Files.exists(artifact)) return
+        val folder = PublicExports.safeName(projectName)
+        PublicExports.save(folder, artifact.fileName.toString(), artifact)
+            ?.let { log("Saved a copy: $it") } ?: log("Could not copy the release to the Download folder.")
+        val ksId = module.facets.get(AndroidFacet.KEY)?.buildType?.invoke(variant)?.signingConfig ?: return
+        val entry = ctx.keystoreRegistry.get(ksId) ?: return
+        val file = java.nio.file.Paths.get(entry.file)
+        val ext = file.fileName.toString().substringAfterLast('.', "jks")
+        PublicExports.save("$folder/keystore", "${PublicExports.safeName(entry.name)}.$ext", file)
+            ?.let { log("Keystore backup: $it") }
+    }
+
     /** Resolves a build type's assigned signing keystore (its `signingConfig` id) to a [SigningConfig], or
      *  null to fall back to the debug keystore. Captured into the Android build system. */
     private val signingResolver: (Module, String) -> SigningConfig? = { module, buildType ->
@@ -1040,12 +1057,13 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         ),
                         buildContext(),
                     )
+                    val apk = AndroidBuildSystem.signedApkPath(module, variant)
                     launch(
                         module.name,
                         graph,
                         "> assemble $variant · ${module.name}",
                         firstBuildDexBanner(module, variant)
-                    )
+                    ) { log -> if (variant.equals("release", ignoreCase = true)) exportRelease(module, project.name, variant, apk, log) }
                 }
 
                 id.startsWith("bundle:") -> {
@@ -1071,7 +1089,10 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
                         graph,
                         "> bundle $variant (.aab) · ${module.name}",
                         firstBuildDexBanner(module, variant)
-                    ) { log -> log("Signed bundle: $aab") }
+                    ) { log ->
+                        log("Signed bundle: $aab")
+                        if (variant.equals("release", ignoreCase = true)) exportRelease(module, project.name, variant, aab, log)
+                    }
                 }
 
                 id.startsWith("assembleAar:") -> {

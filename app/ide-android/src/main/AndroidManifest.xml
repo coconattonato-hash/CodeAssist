@@ -54,6 +54,8 @@
     <!-- hasFragileUserData: the uninstall dialog offers "Keep app data" (Android 10 and later). What this app
          holds is slow to get back: projects, and gigabytes of downloaded SDKs, platforms and libraries. With
          the box ticked, a reinstall finds all of it where it was. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
     <application
             android:allowBackup="true"
             android:hasFragileUserData="true"

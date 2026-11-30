@@ -115,6 +115,7 @@ object AndroidIde {
         // is the app-global "Build in a separate process" setting (default ON), checked in
         // IdeServicesBackend.buildRunnerFor. A build OOM then kills only that process, not the IDE.
         val appContext = context.applicationContext
+        dev.ide.core.services.PublicExports.sink = AndroidPublicExports(appContext)
         // Analytics is an application-scoped host service now; register it before the backend resolves it.
         manager.applicationContainer.registerServiceIfAbsent(ANALYTICS_SERVICE) { analytics }
         // A plugin's bytecode session (interp-api) needs peers dexed on ART: defining a class from class-file

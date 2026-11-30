@@ -37,7 +37,7 @@ internal object KeystoreRegistryOps {
             ),
         )
         return r.fold(
-            { UiKeystoreResult(true, "Created ${it.name}", it.id) },
+            { backUp(it); UiKeystoreResult(true, "Created ${it.name}", it.id) },
             { UiKeystoreResult(false, it.message ?: "Keystore creation failed.") },
         )
     }
@@ -47,9 +47,15 @@ internal object KeystoreRegistryOps {
     ): UiKeystoreResult {
         val r = reg.import(name, Paths.get(filePath), storePass, keyAlias, keyPass)
         return r.fold(
-            { UiKeystoreResult(true, "Imported ${it.name}", it.id) },
+            { backUp(it); UiKeystoreResult(true, "Imported ${it.name}", it.id) },
             { UiKeystoreResult(false, it.message ?: "Keystore import failed.") },
         )
+    }
+
+    /** A copy of every keystore the user creates or imports, in `Download/ReCode/keystore/`. */
+    private fun backUp(e: KeystoreEntry) {
+        val file = Paths.get(e.file)
+        PublicExports.save("ReCode/keystore", "${PublicExports.safeName(e.name)}.${file.fileName.toString().substringAfterLast('.', "jks")}", file)
     }
 
     fun validateKeystore(filePath: String, storePass: String): UiKeystoreValidation {
