@@ -27,6 +27,8 @@ internal class BuildBackend(private val ctx: BackendContext) : BuildService {
     override val buildState: StateFlow<BuildState> = ctx.engineFlow(BuildState()) { runner(it).buildState }
     override fun runTasks(): List<RunTaskOption> = runner(ctx.services).runTasks()
     override fun runTask(id: String) = beforeBuild { it.runTask(id) }
+    override fun buildOutputs() = ctx.services.build.buildOutputs()
+    override fun saveOutputToDownloads(path: String) = ctx.services.build.saveOutputToDownloads(path)
     override fun runBuild() = beforeBuild { it.runBuild() }
 
     /** Where a build waits for its project to sync first; see [beforeBuild]. */

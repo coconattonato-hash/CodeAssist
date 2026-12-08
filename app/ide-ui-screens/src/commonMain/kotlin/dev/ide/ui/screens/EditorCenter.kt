@@ -241,6 +241,8 @@ internal fun EditorCenter(
     // drawer (the desktop uses the right activity rail instead); the compact branch of EditorTopBar renders it.
     UiPluginHost.ensureLoaded()
     val rightPrimary = ToolWindowRegistry.forAnchor(ToolWindowAnchor.RIGHT).firstOrNull()
+    var outputsOpen by remember { mutableStateOf(false) }
+    if (outputsOpen) BuildOutputsDialog(state.backend, onDismiss = { outputsOpen = false })
     val claudeLink = dev.ide.ui.components.rememberClaudeLinkState(state.backend)
     Box(modifier) {
         Column(Modifier.fillMaxSize().background(Ide.colors.editorBg)) {
@@ -311,6 +313,7 @@ internal fun EditorCenter(
                     { pluginNavigator(dev.ide.ui.backend.AgentService.SCREEN_USE_WITH_CLAUDE) }
                 } else null,
                 onOpenKeystores = LocalOpenKeystoreManager.current,
+                onOpenOutputs = { outputsOpen = true },
             )
             // Everything under the top bar: the editor proper. A wide layout lays it out between its tool-window
             // stripes and panes (via [frame]) so the bar spans the whole window above them, IntelliJ-style.

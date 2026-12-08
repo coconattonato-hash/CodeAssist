@@ -205,6 +205,46 @@ internal class BuildService(private val ctx: EngineContext) : Disposable, BuildC
      */
 
 
+    /** Every APK / AAB under the Android modules' `build/outputs`, newest first. */
+    fun buildOutputs(): List<dev.ide.ui.backend.UiBuildOutput> {
+        val found = ArrayList<dev.ide.ui.backend.UiBuildOutput>()
+        for (m in ctx.modules()) {
+            if (m.facets.get(AndroidFacet.KEY) == null) continue
+            val roots = listOf(
+                Triple(AndroidBuildSystem.signedApkPath(m, "x").parent.parent, "apk", "APK"),
+                Triple(AndroidBuildSystem.signedAabPath(m, "x").parent.parent, "aab", "AAB"),
+            )
+            for ((root, ext, kind) in roots) {
+                if (!java.nio.file.Files.isDirectory(root)) continue
+                runCatching {
+                    java.nio.file.Files.list(root).use { variants ->
+                        variants.filter { java.nio.file.Files.isDirectory(it) }.forEach { v ->
+                            java.nio.file.Files.list(v).use { files ->
+                                files.filter { it.fileName.toString().endsWith(".$ext") }.forEach { f ->
+                                    found += dev.ide.ui.backend.UiBuildOutput(
+                                        path = f.toString(), fileName = f.fileName.toString(), module = m.name,
+                                        variant = v.fileName.toString(), kind = kind,
+                                        sizeBytes = java.nio.file.Files.size(f),
+                                        modifiedEpochMs = java.nio.file.Files.getLastModifiedTime(f).toMillis(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return found.sortedByDescending { it.modifiedEpochMs }
+    }
+
+    /** Copies one of [buildOutputs] to `Download/<project name>/`; the location to show the user, or null. */
+    fun saveOutputToDownloads(path: String): String? {
+        val out = buildOutputs().firstOrNull { it.path == path } ?: return null
+        val module = ctx.modules().firstOrNull { it.name == out.module } ?: return null
+        val folder = PublicExports.safeName(ctx.projectOf(module)?.name ?: module.name)
+        return PublicExports.save(folder, out.fileName, java.nio.file.Paths.get(out.path))
+    }
+
     /**
      * Copies a finished release artifact to `Download/<app name>/` and the keystore that signed it to
      * `Download/<app name>/keystore/`, so a release never lives only inside the app's private storage.

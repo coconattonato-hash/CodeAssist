@@ -244,6 +244,8 @@ fun EditorTopBar(
     onUseWithClaude: (() -> Unit)? = null,
     /** Opens the signing-key manager (create / import keystores); the key button sits just left of Run. Null hides it. */
     onOpenKeystores: (() -> Unit)? = null,
+    /** Opens the list of built APK / AAB files (download / share); the button sits just right of Run. Null hides it. */
+    onOpenOutputs: (() -> Unit)? = null,
 ) {
     val dim = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
     // On a desktop window with a custom title bar, the wide bar IS the title bar (IntelliJ's main toolbar):
@@ -313,6 +315,7 @@ fun EditorTopBar(
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
                 if (onOpenKeystores != null) IconButtonCa(CaIcons.key, "Signing keys", onOpenKeystores)
                 RunControl(runTasks, onPickTask, selectedRunTask, compact = true)
+                if (onOpenOutputs != null) IconButtonCa(CaIcons.download, "Build outputs", onOpenOutputs)
                 EditorOverflowMenu(
                     onOpenPalette = onOpenPalette,
                     hasActiveFile = hasActiveFile,
@@ -348,6 +351,7 @@ fun EditorTopBar(
                 PluginToolbarActions(pluginActions, dim, onPluginAction)
                 if (onOpenKeystores != null) IconButtonCa(CaIcons.key, "Signing keys", onOpenKeystores)
                 RunCluster(activeVariant, variants, onPickVariant, runTasks, onPickTask, selectedRunTask)
+                if (onOpenOutputs != null) IconButtonCa(CaIcons.download, "Build outputs", onOpenOutputs)
                 if (rightToolInBar && rightToolIconId != null) {
                     IconButtonCa(actionIcon(rightToolIconId), rightToolTitle, onToggleRightTool, Modifier.busyRing(rightToolBusy), active = rightToolOpen)
                 }

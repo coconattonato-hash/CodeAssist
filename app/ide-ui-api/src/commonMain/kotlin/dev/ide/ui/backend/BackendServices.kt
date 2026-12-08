@@ -438,6 +438,12 @@ interface BuildService {
     /** Launch the task with [id] (from [runTasks]); streams into [buildState]. */
     fun runTask(id: String) {}
 
+    /** The APK / AAB files the project's builds have produced, newest first. */
+    fun buildOutputs(): List<UiBuildOutput> = emptyList()
+
+    /** Copy the build output at [path] to the public Download folder; the user-facing location, or null on failure. */
+    fun saveOutputToDownloads(path: String): String? = null
+
     /** Run the default task (the plain Run button). */
     /**
      * Whether this host can build and run at all. False hides every run affordance.
