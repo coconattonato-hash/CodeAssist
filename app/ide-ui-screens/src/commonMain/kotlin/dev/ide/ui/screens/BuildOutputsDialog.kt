@@ -1,19 +1,26 @@
 package dev.ide.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,75 +30,152 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.ide.ui.LocalHostFileActions
 import dev.ide.ui.backend.IdeBackend
 import dev.ide.ui.backend.UiBuildOutput
 import dev.ide.ui.components.IconButtonCa
 import dev.ide.ui.components.formatSizeShort
-import dev.ide.ui.dialog.AlertDialog
+import dev.ide.ui.generated.resources.Res
+import dev.ide.ui.generated.resources.build_outputs_download
+import dev.ide.ui.generated.resources.build_outputs_empty
+import dev.ide.ui.generated.resources.build_outputs_loading
+import dev.ide.ui.generated.resources.build_outputs_save_failed
+import dev.ide.ui.generated.resources.build_outputs_saved
+import dev.ide.ui.generated.resources.build_outputs_share
+import dev.ide.ui.generated.resources.build_outputs_subtitle
+import dev.ide.ui.generated.resources.build_outputs_title
 import dev.ide.ui.icons.CaIcons
-import dev.ide.ui.LocalHostFileActions
+import dev.ide.ui.theme.CaShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.stringResource
 
 /**
- * The finished APK / AAB files of the open project, newest first, each with a Download button (a copy in the
- * public Download folder) and a Share button (the system share sheet).
+ * The finished APK / AAB files of the open project, newest first, as a sheet in the same style as the app's
+ * other sheets. Each row has a Download button (a copy in the public Download folder) and a Share button
+ * (the system share sheet).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BuildOutputsDialog(backend: IdeBackend, onDismiss: () -> Unit) {
     var outputs by remember { mutableStateOf<List<UiBuildOutput>?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     val scope = rememberCoroutineScope()
     val host = LocalHostFileActions.current
+    val c = MaterialTheme.colorScheme
+    val savedFmt = stringResource(Res.string.build_outputs_saved, "%s")
+    val failed = stringResource(Res.string.build_outputs_save_failed)
     LaunchedEffect(Unit) {
         outputs = withContext(Dispatchers.Default) { runCatching { backend.build.buildOutputs() }.getOrDefault(emptyList()) }
     }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text("Build outputs") },
-        text = {
-            Column {
-                val list = outputs
-                when {
-                    list == null -> Text("Loading…", style = MaterialTheme.typography.bodyMedium)
-                    list.isEmpty() -> Text(
-                        "No APK or AAB yet. Run the app, or pick Signed APK / Signed AAB from the Run list, then come back here.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
-                        items(list, key = { it.path }) { o ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(o.fileName, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(
-                                        "${o.kind} · ${o.variant} · ${formatSizeShort(o.sizeBytes)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = CaShapes.Sheet,
+        containerColor = c.surfaceContainer,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
+            Text(stringResource(Res.string.build_outputs_title), style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
+            Text(
+                stringResource(Res.string.build_outputs_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Spacer(Modifier.height(18.dp))
+            val list = outputs
+            when {
+                list == null -> Text(stringResource(Res.string.build_outputs_loading), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                list.isEmpty() -> Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerLow).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Icon(CaIcons.download, null, Modifier.size(22.dp), tint = c.onSurfaceVariant)
+                    Text(stringResource(Res.string.build_outputs_empty), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                }
+                else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(list, key = { it.path }) { o ->
+                        val isAab = o.kind == "AAB"
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerLow)
+                                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                                    .background(if (isAab) c.tertiaryContainer else c.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    o.kind,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isAab) c.onTertiaryContainer else c.onPrimaryContainer,
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    o.fileName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    "${o.variant} · ${formatSizeShort(o.sizeBytes)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 1.dp),
+                                )
+                            }
+                            RoundAction(CaIcons.download, stringResource(Res.string.build_outputs_download), primary = true) {
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.Default) { runCatching { backend.build.saveOutputToDownloads(o.path) }.getOrNull() }
+                                    message = if (saved != null) true to savedFmt.replace("%s", saved) else false to failed
                                 }
-                                IconButtonCa(CaIcons.download, "Download", onClick = {
-                                    scope.launch {
-                                        val saved = withContext(Dispatchers.Default) { runCatching { backend.build.saveOutputToDownloads(o.path) }.getOrNull() }
-                                        message = saved?.let { "Saved to $it" } ?: "Could not save to the Download folder."
-                                    }
-                                })
-                                if (host.canShare) {
-                                    Spacer(Modifier.width(2.dp))
-                                    IconButtonCa(CaIcons.share, "Share", onClick = { host.share(o.path) })
-                                }
+                            }
+                            if (host.canShare) {
+                                RoundAction(CaIcons.share, stringResource(Res.string.build_outputs_share), primary = false) { host.share(o.path) }
                             }
                         }
                     }
                 }
-                message?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            message?.let { (ok, text) ->
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .background(if (ok) c.primaryContainer else c.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(if (ok) CaIcons.check else CaIcons.close, null, Modifier.size(18.dp), tint = if (ok) c.onPrimaryContainer else c.onErrorContainer)
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ok) c.onPrimaryContainer else c.onErrorContainer,
+                    )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    )
+        }
+    }
+}
+
+/** A round tonal action button: filled with the accent for the main action, neutral for the rest. */
+@Composable
+private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, primary: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.clip(CircleShape).background(if (primary) c.primary else c.secondaryContainer)) {
+        IconButtonCa(
+            icon, label, onClick, iconSize = 20, boxSize = 42,
+            tint = if (primary) c.onPrimary else c.onSecondaryContainer,
+        )
+    }
 }

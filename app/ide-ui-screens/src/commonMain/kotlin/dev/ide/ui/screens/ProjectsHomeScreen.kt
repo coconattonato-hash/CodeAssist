@@ -11,6 +11,18 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import dev.ide.ui.platform.PlatformBackHandler
+import dev.ide.ui.generated.resources.home_selected_count
+import dev.ide.ui.generated.resources.home_select_all
+import dev.ide.ui.generated.resources.home_select_none
+import dev.ide.ui.generated.resources.home_selection_exit
+import dev.ide.ui.generated.resources.home_delete_selected_title
+import dev.ide.ui.generated.resources.home_delete_selected_body
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -273,6 +285,12 @@ fun ProjectsHomeScreen(
     // Deleting wipes the project from disk and nothing else in this flow asks first.
     var pendingDelete by remember { mutableStateOf<ProjectInfo?>(null) }
     var pendingRename by remember { mutableStateOf<ProjectInfo?>(null) }
+    // Long-press a project to tick it; more taps tick more, and the bar offers delete for all of them.
+    val selection = remember { ProjectSelection() }
+    val canSelect = onDeleteProject != null
+    var pendingBatchDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(projects) { selection.retain(projects.map { it.rootPath }) }
+    PlatformBackHandler(enabled = selection.active) { selection.clear() }
     var sheet by remember { mutableStateOf<HomeSheet?>(null) }
     val now = remember(projects) { nowMillis() }
     val ordered = remember(projects) { projects.sortedByDescending { it.lastOpened } }
@@ -309,6 +327,7 @@ fun ProjectsHomeScreen(
             onCloneRepository = onCloneRepository,
             onExportProject = onExportProject,
             onRequestDelete = onDeleteProject?.let { { project: ProjectInfo -> pendingDelete = project } },
+            selection = if (canSelect) selection else null,
             onRequestRename = onRenameProject?.let { { project: ProjectInfo -> pendingRename = project } },
             showLegacyRecovery = showLegacyRecovery,
             onDismissLegacyRecovery = onDismissLegacyRecovery,
@@ -422,6 +441,7 @@ fun ProjectsHomeScreen(
                             null
                         },
                         onRename = onRenameProject?.let { { pendingRename = project } },
+                        selection = if (canSelect) selection else null,
                     )
                 }
             } else {
@@ -438,6 +458,15 @@ fun ProjectsHomeScreen(
             }
         } }
       }
+    }
+    if (selection.active) {
+        SelectionBar(
+            selection = selection,
+            total = ordered.size,
+            onSelectAll = { selection.selectAll(ordered.map { it.rootPath }) },
+            onDelete = { pendingBatchDelete = true },
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
     }
     }
 
@@ -481,6 +510,26 @@ fun ProjectsHomeScreen(
                     Text(stringResource(Res.string.home_cancel))
                 }
             },
+        )
+    }
+
+    if (pendingBatchDelete) {
+        val targets = ordered.filter { selection.isSelected(it.rootPath) }
+        if (targets.isEmpty()) pendingBatchDelete = false
+        else AlertDialog(
+            onDismissRequest = { pendingBatchDelete = false },
+            title = { Text(stringResource(Res.string.home_delete_selected_title, targets.size)) },
+            text = { Text(stringResource(Res.string.home_delete_selected_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingBatchDelete = false
+                    selection.clear()
+                    targets.forEach { onDeleteProject?.invoke(it) }
+                }) {
+                    Text(stringResource(Res.string.home_delete_confirm_action), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { pendingBatchDelete = false }) { Text(stringResource(Res.string.home_cancel)) } },
         )
     }
 
@@ -768,20 +817,31 @@ private fun LocalProjectCard(
      */
     onDelete: (() -> Unit)? = null,
     onRename: (() -> Unit)? = null,
+    selection: ProjectSelection? = null,
 ) {
     var menuOpen by remember(project.rootPath) { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     val pair = tonalPair(index)
     val glyph = symbolForProject(project)
     val interaction = remember { MutableInteractionSource() }
+    val haptic = LocalHapticFeedback.current
+    val selecting = selection?.active == true
+    val selected = selection?.isSelected(project.rootPath) == true
     Surface(
-        onClick = onOpen,
         shape = cardShape(index),
-        color = c.surfaceContainerLow,
-        contentColor = c.onSurface,
-        interactionSource = interaction,
+        color = if (selected) c.primaryContainer else c.surfaceContainerLow,
+        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 10.dp)
-            .pressScale(interaction),
+            .pressScale(interaction)
+            .clip(cardShape(index))
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
+                onClick = { if (selecting) selection?.toggle(project.rootPath) else onOpen() },
+                onLongClick = selection?.let { sel ->
+                    { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sel.toggle(project.rootPath) }
+                },
+            ),
     ) {
         Row(
             Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -826,7 +886,9 @@ private fun LocalProjectCard(
                 )
             }
             // Everything that is not "open this project" lives behind one control. Tapping the row opens.
-            if (onDelete != null || onSecondary != null || onRename != null) {
+            if (selecting) {
+                SelectCheck(selected, Modifier.padding(end = 8.dp))
+            } else if (onDelete != null || onSecondary != null || onRename != null) {
                 Box {
                     IconButtonCa(
                         CaIcons.ellipsis,
@@ -1375,6 +1437,7 @@ private fun WideProjectsHome(
     onCloneRepository: (() -> Unit)?,
     onExportProject: ((ProjectInfo) -> Unit)?,
     onRequestDelete: ((ProjectInfo) -> Unit)?,
+    selection: ProjectSelection?,
     onRequestRename: ((ProjectInfo) -> Unit)?,
     showLegacyRecovery: Boolean,
     onDismissLegacyRecovery: () -> Unit,
@@ -1492,6 +1555,7 @@ private fun WideProjectsHome(
                         onShare = onExportProject?.let { export -> { export(project) } },
                         onDelete = onRequestDelete?.let { request -> { request(project) } },
                         onRename = onRequestRename?.let { request -> { request(project) } },
+                        selection = selection,
                     )
                 }
                 item("ad") { AdSlot(AdPlacement.PROJECTS, Modifier.padding(top = 16.dp)) }
@@ -1587,15 +1651,32 @@ private fun DenseProjectRow(
     onShare: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onRename: (() -> Unit)?,
+    selection: ProjectSelection? = null,
 ) {
     val c = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val selecting = selection?.active == true
+    val selected = selection?.isSelected(project.rootPath) == true
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var menuOpen by remember(project.rootPath) { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (hovered || menuOpen) c.surfaceContainerHigh else Color.Transparent)
-            .clickable(interaction, indication = null, onClick = onOpen)
+            .background(
+                when {
+                    selected -> c.primaryContainer
+                    hovered || menuOpen -> c.surfaceContainerHigh
+                    else -> Color.Transparent
+                },
+            )
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = { if (selecting) selection?.toggle(project.rootPath) else onOpen() },
+                onLongClick = selection?.let { sel ->
+                    { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sel.toggle(project.rootPath) }
+                },
+            )
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1644,7 +1725,9 @@ private fun DenseProjectRow(
             textAlign = TextAlign.End,
             modifier = Modifier.width(110.dp),
         )
-        if (onShare != null || onDelete != null || onRename != null) {
+        if (selecting) {
+            SelectCheck(selected, Modifier.padding(end = 12.dp))
+        } else if (onShare != null || onDelete != null || onRename != null) {
             Box(Modifier.alpha(if (hovered || menuOpen || touchInput) 1f else 0f)) {
                 IconButtonCa(CaIcons.ellipsis, stringResource(Res.string.home_more_actions), { menuOpen = true }, iconSize = 18, boxSize = 36)
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -1664,6 +1747,68 @@ private fun DenseProjectRow(
             }
         } else {
             Spacer(Modifier.width(36.dp))
+        }
+    }
+}
+
+
+/** The projects ticked in the list. Long-pressing a project starts it; it ends when the last one is unticked. */
+@Stable
+private class ProjectSelection {
+    var paths by mutableStateOf<Set<String>>(emptySet())
+        private set
+    val active: Boolean get() = paths.isNotEmpty()
+    fun isSelected(rootPath: String) = rootPath in paths
+    fun toggle(rootPath: String) { paths = if (rootPath in paths) paths - rootPath else paths + rootPath }
+    fun selectAll(all: Collection<String>) { paths = all.toSet() }
+    fun clear() { paths = emptySet() }
+    fun retain(existing: Collection<String>) { val keep = paths.filter { it in existing }.toSet(); if (keep != paths) paths = keep }
+}
+
+/** The round tick at the end of a row while selecting. */
+@Composable
+private fun SelectCheck(selected: Boolean, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier.size(26.dp).clip(CircleShape)
+            .background(if (selected) c.primary else Color.Transparent)
+            .border(2.dp, if (selected) c.primary else c.outline, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Icon(CaIcons.check, null, Modifier.size(16.dp), tint = c.onPrimary)
+    }
+}
+
+/** The bar that takes the top of the list while projects are ticked: count, select all, and delete. */
+@Composable
+private fun SelectionBar(
+    selection: ProjectSelection,
+    total: Int,
+    onSelectAll: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().widthIn(max = 720.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = c.surfaceContainerHigh,
+        contentColor = c.onSurface,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButtonCa(CaIcons.close, stringResource(Res.string.home_selection_exit), { selection.clear() }, iconSize = 20, boxSize = 40)
+            Text(
+                stringResource(Res.string.home_selected_count, selection.paths.size),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(onClick = { if (selection.paths.size >= total) selection.clear() else onSelectAll() }) {
+                Text(stringResource(if (selection.paths.size >= total) Res.string.home_select_none else Res.string.home_select_all))
+            }
+            IconButtonCa(CaIcons.trash, stringResource(Res.string.home_delete), onDelete, iconSize = 20, boxSize = 40, tint = c.error)
         }
     }
 }

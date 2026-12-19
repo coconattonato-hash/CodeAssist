@@ -2933,4 +2933,18 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="home_claude_title">Baru: biarkan Claude mengerjakan proyek Anda</string>
     <string name="home_claude_body">Hubungkan claude.ai, aplikasi Claude, atau Claude Code ke proyek yang terbuka di CodeAssist.</string>
     <string name="home_claude_action">Siapkan</string>
+    <string name="home_selected_count">%1$d dipilih</string>
+    <string name="home_select_all">Pilih semua</string>
+    <string name="home_select_none">Kosongkan</string>
+    <string name="home_selection_exit">Keluar dari mode pilih</string>
+    <string name="home_delete_selected_title">Hapus %1$d proyek?</string>
+    <string name="home_delete_selected_body">Proyek-proyek ini beserta semua filenya akan dihapus dari perangkat. Tindakan ini tidak bisa dibatalkan.</string>
+    <string name="build_outputs_title">Hasil build</string>
+    <string name="build_outputs_loading">Memuat…</string>
+    <string name="build_outputs_empty">Belum ada APK atau AAB. Jalankan aplikasi, atau pilih Signed APK / Signed AAB dari daftar Jalankan, lalu kembali ke sini.</string>
+    <string name="build_outputs_download">Unduh</string>
+    <string name="build_outputs_share">Bagikan</string>
+    <string name="build_outputs_saved">Disimpan ke %1$s</string>
+    <string name="build_outputs_save_failed">Tidak bisa menyimpan ke folder Download.</string>
+    <string name="build_outputs_subtitle">Hasil build proyek ini</string>
 </resources>

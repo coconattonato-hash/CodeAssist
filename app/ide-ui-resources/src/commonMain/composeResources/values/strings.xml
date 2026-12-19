@@ -3101,4 +3101,18 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="home_claude_title">New: let Claude work on your projects</string>
     <string name="home_claude_body">Connect claude.ai, the Claude app or Claude Code to the project open in CodeAssist.</string>
     <string name="home_claude_action">Set up</string>
+    <string name="home_selected_count">%1$d selected</string>
+    <string name="home_select_all">Select all</string>
+    <string name="home_select_none">Clear</string>
+    <string name="home_selection_exit">Exit selection</string>
+    <string name="home_delete_selected_title">Delete %1$d projects?</string>
+    <string name="home_delete_selected_body">These projects and all their files will be removed from this device. This can't be undone.</string>
+    <string name="build_outputs_title">Build outputs</string>
+    <string name="build_outputs_loading">Loading…</string>
+    <string name="build_outputs_empty">No APK or AAB yet. Run the app, or pick Signed APK / Signed AAB from the Run list, then come back here.</string>
+    <string name="build_outputs_download">Download</string>
+    <string name="build_outputs_share">Share</string>
+    <string name="build_outputs_saved">Saved to %1$s</string>
+    <string name="build_outputs_save_failed">Could not save to the Download folder.</string>
+    <string name="build_outputs_subtitle">Finished builds of this project</string>
 </resources>
