@@ -102,6 +102,7 @@ fun CodeAssistApp(
         UiPluginHost.syncPlugins(backend.uiPlugins())
         // The shell's own tool window: the notification center, readable from inside a project.
         UiPluginHost.register(dev.ide.ui.screens.NotificationsUiPlugin)
+        UiPluginHost.register(dev.ide.ui.screens.BuildOutputsUiPlugin)
         UiPluginHost.ensureLoaded()
     }
 

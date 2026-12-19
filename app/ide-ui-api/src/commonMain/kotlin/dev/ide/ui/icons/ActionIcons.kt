@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 fun actionIcon(iconId: String?): ImageVector = when (iconId) {
     "run", "play" -> CaIcons.play
+    "outputs" -> CaIcons.download
     "stop" -> CaIcons.stop
     "refresh", "reindex" -> CaIcons.refresh
     "build", "hammer" -> CaIcons.hammer

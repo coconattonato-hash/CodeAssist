@@ -23,7 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.ide.ui.backend.FileActions
+import dev.ide.ui.ext.ToolWindowAnchor
+import dev.ide.ui.ext.ToolWindowContribution
+import dev.ide.ui.ext.UiContributionScope
+import dev.ide.ui.ext.UiPlugin
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,114 +62,136 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * The finished APK / AAB files of the open project, newest first, as a sheet in the same style as the app's
- * other sheets. Each row has a Download button (a copy in the public Download folder) and a Share button
- * (the system share sheet).
- */
+/** The id of the Build outputs tool window (docked right on a wide layout; a bottom sheet on a phone). */
+const val BUILD_OUTPUTS_TOOL_WINDOW = "ide.build.outputs"
+
+/** Registers the Build outputs tool window: right side, after the AI chat and notifications, like they are. */
+object BuildOutputsUiPlugin : UiPlugin {
+    override val id: String = "ide-build-outputs"
+
+    override fun contributeUi(scope: UiContributionScope) {
+        scope.toolWindow(
+            ToolWindowContribution(
+                id = BUILD_OUTPUTS_TOOL_WINDOW,
+                title = "Build outputs",
+                iconId = "outputs",
+                anchor = ToolWindowAnchor.RIGHT,
+                order = 3000,
+                content = { ctx -> BuildOutputsContent(ctx.backend, ctx.fileActions, Modifier.fillMaxSize(), showTitle = true) },
+            ),
+        )
+    }
+}
+
+/** The same list as a bottom sheet, in the style of the app's other sheets (the phone's way to open it). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BuildOutputsDialog(backend: IdeBackend, onDismiss: () -> Unit) {
-    var outputs by remember { mutableStateOf<List<UiBuildOutput>?>(null) }
-    var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-    val scope = rememberCoroutineScope()
-    val host = LocalHostFileActions.current
     val c = MaterialTheme.colorScheme
-    val savedFmt = stringResource(Res.string.build_outputs_saved, "%s")
-    val failed = stringResource(Res.string.build_outputs_save_failed)
-    LaunchedEffect(Unit) {
-        outputs = withContext(Dispatchers.Default) { runCatching { backend.build.buildOutputs() }.getOrDefault(emptyList()) }
-    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = CaShapes.Sheet,
         containerColor = c.surfaceContainer,
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 28.dp)) {
-            Text(stringResource(Res.string.build_outputs_title), style = MaterialTheme.typography.headlineMedium, color = c.onSurface)
+        BuildOutputsContent(backend, LocalHostFileActions.current, Modifier.fillMaxWidth().padding(bottom = 20.dp), showTitle = true)
+    }
+}
+
+/**
+ * The finished APK / AAB files of the open project, newest first. Each row has a Download button (a copy in
+ * the public Download folder) and a Share button (the system share sheet).
+ */
+@Composable
+internal fun BuildOutputsContent(backend: IdeBackend, host: FileActions, modifier: Modifier = Modifier, showTitle: Boolean) {
+    var outputs by remember { mutableStateOf<List<UiBuildOutput>?>(null) }
+    var message by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val scope = rememberCoroutineScope()
+    val c = MaterialTheme.colorScheme
+    val savedFmt = stringResource(Res.string.build_outputs_saved, "%s")
+    val failed = stringResource(Res.string.build_outputs_save_failed)
+    // Re-read whenever a build finishes, so a panel left open shows the new file without reopening it.
+    val buildState by backend.build.buildState.collectAsState()
+    LaunchedEffect(buildState.status) {
+        if (buildState.status != dev.ide.ui.backend.RunStatus.Running) {
+            outputs = withContext(Dispatchers.Default) { runCatching { backend.build.buildOutputs() }.getOrDefault(emptyList()) }
+        }
+    }
+    Column(modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)) {
+        if (showTitle) {
+            Text(stringResource(Res.string.build_outputs_title), style = MaterialTheme.typography.titleLarge, color = c.onSurface)
             Text(
                 stringResource(Res.string.build_outputs_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
-            Spacer(Modifier.height(18.dp))
-            val list = outputs
-            when {
-                list == null -> Text(stringResource(Res.string.build_outputs_loading), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                list.isEmpty() -> Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerLow).padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Icon(CaIcons.download, null, Modifier.size(22.dp), tint = c.onSurfaceVariant)
-                    Text(stringResource(Res.string.build_outputs_empty), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                }
-                else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(list, key = { it.path }) { o ->
-                        val isAab = o.kind == "AAB"
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerLow)
-                                .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Spacer(Modifier.height(16.dp))
+        }
+        val list = outputs
+        when {
+            list == null -> Text(stringResource(Res.string.build_outputs_loading), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            list.isEmpty() -> Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceContainerLow).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Icon(CaIcons.download, null, Modifier.size(22.dp), tint = c.onSurfaceVariant)
+                Text(stringResource(Res.string.build_outputs_empty), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            }
+            else -> LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(list, key = { it.path }) { o ->
+                    val isAab = o.kind == "AAB"
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerLow)
+                            .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
+                                .background(if (isAab) c.tertiaryContainer else c.primaryContainer),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(
-                                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp))
-                                    .background(if (isAab) c.tertiaryContainer else c.primaryContainer),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    o.kind,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isAab) c.onTertiaryContainer else c.onPrimaryContainer,
-                                )
+                            Text(
+                                o.kind,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isAab) c.onTertiaryContainer else c.onPrimaryContainer,
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(o.fileName, style = MaterialTheme.typography.titleSmall, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${o.variant} · ${formatSizeShort(o.sizeBytes)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 1.dp),
+                            )
+                        }
+                        RoundAction(CaIcons.download, stringResource(Res.string.build_outputs_download), primary = true) {
+                            scope.launch {
+                                val saved = withContext(Dispatchers.Default) { runCatching { backend.build.saveOutputToDownloads(o.path) }.getOrNull() }
+                                message = if (saved != null) true to savedFmt.replace("%s", saved) else false to failed
                             }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    o.fileName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = c.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    "${o.variant} · ${formatSizeShort(o.sizeBytes)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 1.dp),
-                                )
-                            }
-                            RoundAction(CaIcons.download, stringResource(Res.string.build_outputs_download), primary = true) {
-                                scope.launch {
-                                    val saved = withContext(Dispatchers.Default) { runCatching { backend.build.saveOutputToDownloads(o.path) }.getOrNull() }
-                                    message = if (saved != null) true to savedFmt.replace("%s", saved) else false to failed
-                                }
-                            }
-                            if (host.canShare) {
-                                RoundAction(CaIcons.share, stringResource(Res.string.build_outputs_share), primary = false) { host.share(o.path) }
-                            }
+                        }
+                        if (host.canShare) {
+                            RoundAction(CaIcons.share, stringResource(Res.string.build_outputs_share), primary = false) { host.share(o.path) }
                         }
                     }
                 }
             }
-            message?.let { (ok, text) ->
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                        .background(if (ok) c.primaryContainer else c.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(if (ok) CaIcons.check else CaIcons.close, null, Modifier.size(18.dp), tint = if (ok) c.onPrimaryContainer else c.onErrorContainer)
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (ok) c.onPrimaryContainer else c.onErrorContainer,
-                    )
-                }
+        }
+        message?.let { (ok, text) ->
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .background(if (ok) c.primaryContainer else c.errorContainer).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(if (ok) CaIcons.check else CaIcons.close, null, Modifier.size(18.dp), tint = if (ok) c.onPrimaryContainer else c.onErrorContainer)
+                Text(text, style = MaterialTheme.typography.bodySmall, color = if (ok) c.onPrimaryContainer else c.onErrorContainer)
             }
         }
     }

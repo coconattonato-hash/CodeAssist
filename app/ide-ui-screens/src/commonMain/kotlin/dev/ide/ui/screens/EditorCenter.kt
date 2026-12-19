@@ -313,7 +313,8 @@ internal fun EditorCenter(
                     { pluginNavigator(dev.ide.ui.backend.AgentService.SCREEN_USE_WITH_CLAUDE) }
                 } else null,
                 onOpenKeystores = LocalOpenKeystoreManager.current,
-                onOpenOutputs = { outputsOpen = true },
+                // A wide layout docks it on the right like the AI chat; a phone opens it from the bottom.
+                onOpenOutputs = { if (compact) outputsOpen = true else state.toggleRightPanel(BUILD_OUTPUTS_TOOL_WINDOW) },
             )
             // Everything under the top bar: the editor proper. A wide layout lays it out between its tool-window
             // stripes and panes (via [frame]) so the bar spans the whole window above them, IntelliJ-style.
