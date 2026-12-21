@@ -38,6 +38,8 @@ import dev.ide.ui.generated.resources.home_account
 import dev.ide.ui.generated.resources.home_search_projects
 import dev.ide.ui.generated.resources.home_no_match
 import dev.ide.ui.generated.resources.home_sort
+import dev.ide.ui.generated.resources.home_view_grid
+import dev.ide.ui.generated.resources.home_view_list
 import dev.ide.ui.generated.resources.home_sort_recent
 import dev.ide.ui.generated.resources.home_sort_name
 import dev.ide.ui.generated.resources.home_clear_search
@@ -61,6 +63,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
@@ -385,16 +389,6 @@ fun ProjectsHomeScreen(
                     canImport = onImportProject != null,
                 )
             }
-            if (onJoinDiscord != null) {
-                item("community") {
-                    CommunityCard(onJoinDiscord, Modifier.padding(horizontal = 20.dp).padding(top = 16.dp))
-                }
-            }
-            if (onGetPlugins != null) {
-                item("plugins") {
-                    GetPluginsCard(onGetPlugins, Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
-                }
-            }
             item("segments") {
                 SegmentRow(
                     segment = segment,
@@ -479,6 +473,7 @@ fun ProjectsHomeScreen(
             onBackup = onBackup?.let { { sheet = null; it() } },
             onSubmitSuggestions = onSubmitSuggestions?.let { { sheet = null; it() } },
             onJoinDiscord = onJoinDiscord?.let { { sheet = null; it() } },
+            onGetPlugins = onGetPlugins?.let { { sheet = null; it() } },
             onSponsor = onSponsor?.let { { sheet = null; it() } },
             onStarOnGitHub = onStarOnGitHub?.let { { sheet = null; it() } },
         )
@@ -1126,6 +1121,7 @@ private fun AccountSheet(
     onBackup: (() -> Unit)?,
     onSubmitSuggestions: (() -> Unit)?,
     onJoinDiscord: (() -> Unit)?,
+    onGetPlugins: (() -> Unit)?,
     onSponsor: (() -> Unit)?,
     onStarOnGitHub: (() -> Unit)?,
 ) {
@@ -1134,6 +1130,7 @@ private fun AccountSheet(
         if (onOpenInFiles != null) SheetAction(CaSymbols.folderOpen, stringResource(Res.string.home_open_in_files), onOpenInFiles)
         if (onBackup != null) SheetAction(CaSymbols.storage, stringResource(Res.string.home_backup), onBackup)
         if (onStarOnGitHub != null) SheetAction(CaSymbols.star, stringResource(Res.string.home_star_github), onStarOnGitHub)
+        if (onGetPlugins != null) SheetAction(CaSymbols.extension, stringResource(Res.string.home_get_plugins), onGetPlugins)
         if (onJoinDiscord != null) SheetAction(CaSymbols.apartment, stringResource(Res.string.join_the_community), onJoinDiscord)
         if (onSponsor != null) SheetAction(CaSymbols.bolt, stringResource(Res.string.home_sponsor), onSponsor)
         if (onSubmitSuggestions != null) SheetAction(CaSymbols.rateReview, stringResource(Res.string.home_feedback), onSubmitSuggestions)
@@ -1450,6 +1447,7 @@ private fun WideProjectsHome(
     val c = MaterialTheme.colorScheme
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(ProjectSort.Recent) }
+    var grid by rememberSaveable { mutableStateOf(false) }
     val shown = remember(projects, query, sort) {
         val q = query.trim()
         projects
@@ -1464,7 +1462,7 @@ private fun WideProjectsHome(
         // Below this the labelled Import and Clone buttons leave no room for the title, which was cut to
         // "Your ...". They keep their icons and the primary action keeps its label.
         val compactActions = maxWidth < ProjectsLabelledActionsBreakpoint
-        Column(Modifier.widthIn(max = ProjectsWideMaxWidth).fillMaxSize().padding(horizontal = 28.dp)) {
+        Column(Modifier.align(Alignment.TopCenter).widthIn(max = ProjectsWideMaxWidth).fillMaxSize().padding(horizontal = 28.dp)) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1496,8 +1494,6 @@ private fun WideProjectsHome(
                     )
                 }
             }
-            if (onJoinDiscord != null) CommunityCard(onJoinDiscord, Modifier.padding(bottom = 12.dp))
-            if (onGetPlugins != null) GetPluginsCard(onGetPlugins, Modifier.padding(bottom = 16.dp))
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1511,6 +1507,7 @@ private fun WideProjectsHome(
                         Modifier.widthIn(max = 380.dp).fillMaxWidth(),
                     )
                 }
+                ViewModeToggle(grid) { grid = it }
                 SortChooser(sort) { sort = it }
             }
             // Every gap down the wide column is 16dp: the search row already leaves 8 below itself.
@@ -1520,6 +1517,29 @@ private fun WideProjectsHome(
                 ) { seasonalCard(Modifier.padding(top = 8.dp, bottom = 8.dp)) }
             }
             if (showLegacyRecovery) LegacyRecoveryNotice(onDismissLegacyRecovery, inset = 0.dp, top = 8.dp)
+            if (grid && shown.isNotEmpty()) {
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(220.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(shown, key = { _, p -> p.rootPath }) { i, project ->
+                        ProjectGridCard(
+                            project = project,
+                            index = i,
+                            now = now,
+                            icon = projectIconImage(project, icons, loadIcon, loadIconImage),
+                            onOpen = { onOpen(project) },
+                            onShare = onExportProject?.let { export -> { export(project) } },
+                            onDelete = onRequestDelete?.let { request -> { request(project) } },
+                            onRename = onRequestRename?.let { request -> { request(project) } },
+                            selection = selection,
+                        )
+                    }
+                }
+            } else
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 24.dp),
@@ -1630,6 +1650,105 @@ private fun SortChooser(sort: ProjectSort, onSort: (ProjectSort) -> Unit) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ProjectSort.entries.forEach { option ->
                 DropdownMenuItem(text = { Text(label(option)) }, onClick = { open = false; onSort(option) })
+            }
+        }
+    }
+}
+
+/** List or grid, styled like [SortChooser] and sitting left of it. */
+@Composable
+private fun ViewModeToggle(grid: Boolean, onChange: (Boolean) -> Unit) {
+    val tint = LocalContentColor.current
+    TextButton(onClick = { onChange(!grid) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+            val w = size.width
+            if (grid) {
+                // Showing the grid: the glyph is the list it switches to.
+                val h = w * 0.18f
+                for (k in 0..2) {
+                    val y = w * (0.12f + 0.32f * k)
+                    drawRoundRect(tint, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+                }
+            } else {
+                val cell = w * 0.42f
+                for (r in 0..1) for (q in 0..1) {
+                    drawRoundRect(tint, androidx.compose.ui.geometry.Offset(q * (w - cell), r * (w - cell)), androidx.compose.ui.geometry.Size(cell, cell), androidx.compose.ui.geometry.CornerRadius(w * 0.1f))
+                }
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(stringResource(if (grid) Res.string.home_view_list else Res.string.home_view_grid), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** One project as a card in the grid: icon over name, kind and age, with the same menu and selection as a row. */
+@Composable
+private fun ProjectGridCard(
+    project: ProjectInfo,
+    index: Int,
+    now: Long,
+    icon: ImageBitmap?,
+    onOpen: () -> Unit,
+    onShare: (() -> Unit)?,
+    onDelete: (() -> Unit)?,
+    onRename: (() -> Unit)?,
+    selection: ProjectSelection? = null,
+) {
+    val c = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val selecting = selection?.active == true
+    val selected = selection?.isSelected(project.rootPath) == true
+    var menuOpen by remember(project.rootPath) { mutableStateOf(false) }
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) c.primaryContainer else c.surfaceContainerLow,
+        contentColor = if (selected) c.onPrimaryContainer else c.onSurface,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).combinedClickable(
+            onClick = { if (selecting) selection?.toggle(project.rootPath) else onOpen() },
+            onLongClick = selection?.let { sel -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sel.toggle(project.rootPath) } },
+        ),
+    ) {
+        Box {
+            Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.Start) {
+                if (icon != null) {
+                    Box(Modifier.size(56.dp).clip(tileShape(index)).background(tonalPair(index).container)) {
+                        Image(icon, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                } else {
+                    TonalTile(symbolForProject(project), tonalPair(index), tileShape(index), size = 56.dp)
+                }
+                Text(
+                    project.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                Text(
+                    listOfNotNull(kindLabel(project), moduleLabel(project.moduleCount)).joinMeta(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    relativeAge(project.lastOpened, now).orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.outline,
+                    maxLines = 1,
+                )
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                if (selecting) {
+                    SelectCheck(selected, Modifier.padding(8.dp))
+                } else if (onShare != null || onDelete != null || onRename != null) {
+                    IconButtonCa(CaIcons.ellipsis, stringResource(Res.string.home_more_actions), { menuOpen = true }, iconSize = 18, boxSize = 36)
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (onShare != null) DropdownMenuItem(text = { Text(stringResource(Res.string.home_share)) }, onClick = { menuOpen = false; onShare() })
+                        if (onRename != null) DropdownMenuItem(text = { Text(stringResource(Res.string.home_rename)) }, onClick = { menuOpen = false; onRename() })
+                        if (onDelete != null) DropdownMenuItem(text = { Text(stringResource(Res.string.home_delete), color = c.error) }, onClick = { menuOpen = false; onDelete() })
+                    }
+                }
             }
         }
     }

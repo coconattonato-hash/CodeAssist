@@ -1382,6 +1382,8 @@ Kami tidak pernah mengumpulkan kode, nama file atau proyek, apa yang Anda ketik,
     <string name="home_no_match">Tidak ada proyek yang cocok dengan “%1$s”.</string>
     <string name="home_sort">Urutkan proyek</string>
     <string name="home_sort_recent">Terbaru</string>
+    <string name="home_view_list">Daftar</string>
+    <string name="home_view_grid">Grid</string>
     <string name="home_sort_name">Nama</string>
     <string name="home_clear_search">Hapus pencarian</string>
     <string name="close_project_title">Tutup %1$s?</string>
