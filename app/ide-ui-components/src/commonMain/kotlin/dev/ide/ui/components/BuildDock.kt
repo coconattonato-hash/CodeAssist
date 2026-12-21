@@ -160,11 +160,14 @@ fun BuildDock(
 
         // External toggles (top-bar console button, Run auto-open, back press) animate the same height.
         // Opening lands on half; a gesture-reached full detent is left where the user put it.
-        LaunchedEffect(open, halfPx) {
-            val target = when {
-                !open -> barPx
-                else -> fullPx
-            }
+        // Keyed on `open` alone, and reading the detents through rememberUpdatedState: the host shrinks and
+        // grows with the soft keyboard, which changes halfPx/fullPx, and re-running this on each change
+        // re-animated the console every time the keyboard opened or closed (a visible bob, and a heavy
+        // relayout of the log). The height just stays where it is; it is only clamped to the new bounds.
+        val halfNow = rememberUpdatedState(halfPx)
+        val barNow = rememberUpdatedState(barPx)
+        LaunchedEffect(open) {
+            val target = if (!open) barNow.value else if (height.value > halfNow.value + 1f) return@LaunchedEffect else halfNow.value
             if (height.value != target) height.animateTo(target, tween(Motion.BASE, easing = Motion.quiet))
         }
 
