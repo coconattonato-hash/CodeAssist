@@ -75,6 +75,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -252,7 +254,11 @@ fun EditorTopBar(
     // its empty space drags the window, and it leaves room for the native window controls.
     val titleBar = if (compact) null else claimWindowTitleBar(TopBarHeight)
     Surface(
-        modifier = Modifier.fillMaxWidth().then(titleBar?.run { Modifier.titleBarArea() } ?: Modifier),
+        modifier = Modifier.fillMaxWidth().then(titleBar?.run { Modifier.titleBarArea() } ?: Modifier)
+            .then(
+                if (compact) Modifier.onGloballyPositioned { DockLimits.headerBottomPx = it.positionInRoot().y + it.size.height }
+                else Modifier,
+            ),
         color = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 2.dp,
     ) {

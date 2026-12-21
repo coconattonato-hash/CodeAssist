@@ -45,6 +45,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+
+/** Where the editor's compact header ends (root y, px): the console never rises above it. Written by the top bar. */
+object DockLimits {
+    var headerBottomPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
 
 /** The dock's collapsed (bottom-nav) height. */
 val DockBarHeight = 60.dp
@@ -105,13 +112,19 @@ fun BuildDock(
     console: @Composable ColumnScope.() -> Unit,
 ) {
     if (hidden) return
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    var dockBottomRoot by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().onGloballyPositioned { dockBottomRoot = it.positionInRoot().y + it.size.height },
+    ) {
         val density = LocalDensity.current
         val barPx = with(density) { DockBarHeight.toPx() }
         // Clamp to at least the bar height: a degenerate measure pass (split-screen, a transient zero/short
         // maxHeight) can hand us a maxHeight below the bar, and `Animatable.updateBounds(barPx, fullPx)` below
         // then throws (lowerBound > upperBound). Reported as a top crash in the 3.8.x line.
-        val fullPx = maxOf(barPx, constraints.maxHeight.toFloat())
+        // The console rises to the header's lower edge and no further, so the header's buttons stay in view.
+        // The dock's bottom edge is the host's bottom edge, so the room below the header is bottom - header.
+        val roomBelowHeader = if (dockBottomRoot > 0f && DockLimits.headerBottomPx > 0f) dockBottomRoot - DockLimits.headerBottomPx else Float.MAX_VALUE
+        val fullPx = maxOf(barPx, minOf(constraints.maxHeight.toFloat(), roomBelowHeader))
         val halfPx = fullPx * HalfDetentFraction
         val flingPx = with(density) { DockFlingCommit.toPx() }
         val scope = rememberCoroutineScope()
@@ -149,8 +162,7 @@ fun BuildDock(
         LaunchedEffect(open, halfPx) {
             val target = when {
                 !open -> barPx
-                height.value > halfPx + 1f -> return@LaunchedEffect
-                else -> halfPx
+                else -> fullPx
             }
             if (height.value != target) height.animateTo(target, tween(Motion.BASE, easing = Motion.quiet))
         }
@@ -229,17 +241,13 @@ fun BuildDock(
                     onDragStopped = { velocity -> settle(velocity) },
                 ),
         ) {
-            // Collapsed face: the nav items (+ build strip/chip), fading and sinking as the dock leaves
-            // the bar detent. Gone from composition at half so it can't catch taps under the console.
-            if (p < 1f) {
+            // The nav bar stays put at the foot of the dock; the console grows upward from behind it.
+            run {
                 Box(
                     Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(DockBarHeight)
-                        .graphicsLayer {
-                            alpha = 1f - (p * 2.5f).coerceAtMost(1f)
-                            translationY = p * 18.dp.toPx()
-                        },
+                        .height(DockBarHeight),
                 ) {
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { bar() }
@@ -290,7 +298,9 @@ fun BuildDock(
             if (p > 0f) {
                 Column(
                     Modifier
-                        .fillMaxSize()
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(with(density) { (height.value - barPx).coerceAtLeast(0f).toDp() })
                         .nestedScroll(nested)
                         .graphicsLayer { alpha = ((p - 0.35f) / 0.65f).coerceIn(0f, 1f) },
                 ) {
