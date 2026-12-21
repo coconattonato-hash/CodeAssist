@@ -682,8 +682,6 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="home_no_match">No projects match “%1$s”.</string>
     <string name="home_sort">Sort projects</string>
     <string name="home_sort_recent">Recent</string>
-    <string name="home_view_list">List</string>
-    <string name="home_view_grid">Grid</string>
     <string name="home_sort_name">Name</string>
     <string name="home_clear_search">Clear search</string>
     <string name="home_good_morning">Good morning</string>
