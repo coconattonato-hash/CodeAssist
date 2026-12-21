@@ -20,7 +20,7 @@ data class IdeSettings(
     /** The interface language as a BCP 47 tag from [LANGUAGES], or [LANGUAGE_SYSTEM] to follow the device. */
     val language: String = LANGUAGE_SYSTEM,
     /** [ACCENT_CUSTOM] (the default, Photoshop blue), [ACCENT_LIME], [ACCENT_VIOLET], [ACCENT_TEAL], [ACCENT_ORANGE], [ACCENT_PUMPKIN], or [ACCENT_AURORA]. */
-    val accent: String = ACCENT_CUSTOM,
+    val accent: String = "theme:ca.builtin.recode.green", // the built-in "Recode green" app theme
     /** Seed for [ACCENT_CUSTOM] — an `0xAARRGGBB` ARGB long. Ignored unless [accent] is custom. */
     val accentColor: Long = 0xFF2D8CEBL,
     /** Keep tool window header actions visible at all times (off = only while a tool window is hovered or
