@@ -536,9 +536,7 @@ private fun EditorOverflowMenu(
                 if (inlayHintsOn) stringResource(Res.string.edchrome_hide_inlay_hints) else stringResource(Res.string.edchrome_show_inlay_hints),
                 active = inlayHintsOn,
             ) { open = false; onToggleInlayHints() }
-            if (!editOnly) OverflowItem(CaIcons.terminal, stringResource(Res.string.edchrome_build_console), active = consoleOpen) {
-                open = false; onToggleConsole()
-            }
+            // The build console lives in the phone's bottom bar now (where Source used to be).
             if (showPreview && !editOnly) OverflowItem(CaIcons.image, stringResource(Res.string.edchrome_compose_preview)) {
                 open = false; onPreview()
             }

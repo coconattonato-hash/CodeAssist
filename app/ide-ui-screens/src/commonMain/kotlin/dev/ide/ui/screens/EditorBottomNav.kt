@@ -23,7 +23,7 @@ import dev.ide.ui.components.GlassSurface
 import dev.ide.ui.components.IconButtonCa
 import dev.ide.ui.components.busyRing
 import dev.ide.ui.generated.resources.Res
-import dev.ide.ui.generated.resources.edbottomnav_source
+import dev.ide.ui.generated.resources.edchrome_build_console_short
 import dev.ide.ui.generated.resources.more
 import dev.ide.ui.generated.resources.search
 import dev.ide.ui.icons.CaIcons
@@ -45,8 +45,9 @@ import androidx.compose.ui.semantics.semantics
 internal fun BottomNav(
     selected: RailDestination?,
     onSelect: (RailDestination) -> Unit,
-    /** Whether any panel claims the source-control slot; false hides it (the VCS plugin is off). */
-    showSource: Boolean = true,
+    /** The build console, in the slot Source used to have; it lights while the console is open. */
+    consoleOpen: Boolean = false,
+    onToggleConsole: () -> Unit = {},
     /** The primary RIGHT tool window (the AI chat), the phone's way into the right-hand overlay that the wide
      *  layout reaches from its right stripe. Null when no plugin contributes one. */
     rightTool: RightToolNavItem? = null,
@@ -59,9 +60,7 @@ internal fun BottomNav(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BottomNavItem(CaIcons.search, stringResource(Res.string.search), selected == RailDestination.Search) { onSelect(RailDestination.Search) }
-        if (showSource) {
-            BottomNavItem(CaIcons.gitBranch, stringResource(Res.string.edbottomnav_source), selected == RailDestination.Source) { onSelect(RailDestination.Source) }
-        }
+        BottomNavItem(CaIcons.terminal, stringResource(Res.string.edchrome_build_console_short), consoleOpen, onClick = onToggleConsole)
         if (rightTool != null) {
             BottomNavItem(rightTool.icon, rightTool.label, rightTool.open, busy = rightTool.busy, onClick = rightTool.onClick)
         }

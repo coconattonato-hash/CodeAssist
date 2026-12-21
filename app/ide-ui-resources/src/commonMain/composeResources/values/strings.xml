@@ -515,6 +515,7 @@ We never collect your code, file or project names, what you type, or anything th
     <string name="symed_macro_type_hint">Offered after a receiver of this type. Instance replaces `expr.` — use $EXPR$ for it; Static continues after `Type.`.</string>
     <string name="symed_scope_instance">Instance</string>
     <string name="symed_scope_static">Static</string>
+    <string name="edchrome_build_console_short">Console</string>
     <string name="edbottomnav_source">Source</string>
     <string name="breadcrumb_code">Code</string>
     <string name="breadcrumb_blocks">Blocks</string>

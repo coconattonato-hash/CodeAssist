@@ -911,7 +911,8 @@ internal fun CompactLayout(
                         BottomNav(
                             selected = state.bottomNavSelection(),
                             onSelect = { state.onBottomNav(it) },
-                            showSource = leftPanels.any { it.id == LeftPanelId.SOURCE },
+                            consoleOpen = state.consoleOpen,
+                            onToggleConsole = { state.consoleOpen = !state.consoleOpen },
                             rightTool = rightPrimary?.let { tw ->
                                 RightToolNavItem(
                                     actionIcon(tw.iconId), tw.title, open = state.selectedRightPanel != null,
@@ -945,7 +946,10 @@ internal fun CompactLayout(
             }
         }
 
-        DestinationSheets(state, onOpenModuleConfig, onOpenDependencies, onToggleTheme, onOpenHub, onOpenIconManager, onCloseProject, fileActions, logsAsSheet = true)
+        DestinationSheets(
+            state, onOpenModuleConfig, onOpenDependencies, onToggleTheme, onOpenHub, onOpenIconManager, onCloseProject, fileActions, logsAsSheet = true,
+            onOpenSource = if (leftPanels.any { it.id == LeftPanelId.SOURCE }) ({ state.moreOpen = false; state.selectLeftPanel(LeftPanelId.SOURCE) }) else null,
+        )
         PaletteOverlay(state, onToggleTheme, onOpenHub, onOpenIconManager, onOpenDependencies, onOpenModuleConfig, onCloseProject)
         // Right-edge tool-window drawer (the phone counterpart of the desktop right pane + rail). Self-gates on
         // there being a RIGHT tool window, so it lays down nothing when no plugin contributes one.

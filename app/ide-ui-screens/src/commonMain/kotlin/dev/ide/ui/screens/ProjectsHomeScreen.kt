@@ -389,7 +389,9 @@ fun ProjectsHomeScreen(
                     canImport = onImportProject != null,
                 )
             }
-            item("segments") {
+            // The "Projects 8" chip on its own is just a count, so the row appears only when there is another
+            // segment to switch to (a pending update).
+            if (updates.isNotEmpty() || segment != HomeSegment.Projects) item("segments") {
                 SegmentRow(
                     segment = segment,
                     projectCount = ordered.size,
@@ -636,12 +638,22 @@ private fun HomeActions(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        PrimaryActionButton(
-            label = stringResource(Res.string.home_new_project),
-            glyph = CaSymbols.add,
-            onClick = onNewProject,
-            modifier = Modifier.weight(1f),
-        )
+        // Import is the front button; New project sits in the overflow beside it.
+        if (canImport) {
+            PrimaryActionButton(
+                label = stringResource(Res.string.home_import_project),
+                glyph = CaSymbols.folderOpen,
+                onClick = onImportProject,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            PrimaryActionButton(
+                label = stringResource(Res.string.home_new_project),
+                glyph = CaSymbols.add,
+                onClick = onNewProject,
+                modifier = Modifier.weight(1f),
+            )
+        }
         Box {
             SquareToneButton(
                 glyph = CaSymbols.moreVert,
@@ -651,8 +663,8 @@ private fun HomeActions(
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 if (canImport) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(Res.string.home_import_project)) },
-                        onClick = { menuOpen = false; onImportProject() },
+                        text = { Text(stringResource(Res.string.home_new_project)) },
+                        onClick = { menuOpen = false; onNewProject() },
                     )
                 }
                 if (onClone != null) {

@@ -42,6 +42,7 @@ import dev.ide.ui.ext.UiActionRegistry
 import dev.ide.ui.ext.UiDestinations
 import dev.ide.ui.generated.resources.Res
 import dev.ide.ui.generated.resources.more
+import dev.ide.ui.generated.resources.edbottomnav_source
 import dev.ide.ui.icons.CaIcons
 import dev.ide.ui.icons.actionIcon
 import dev.ide.ui.theme.Ca
@@ -137,6 +138,8 @@ internal fun DestinationSheets(
     fileActions: FileActions,
     /** The phone shows the Logs viewer as a sheet; the wide layout docks it in the bottom pane instead. */
     logsAsSheet: Boolean,
+    /** The phone's route to source control (it has no bottom-bar slot any more); null when no panel provides it. */
+    onOpenSource: (() -> Unit)? = null,
 ) {
     BottomSheet(visible = state.moreOpen, onDismiss = { state.moreOpen = false }, heightFraction = 0.45f) {
         // The rows are UI-side actions resolved from the registry; the host bridges them to the app's
@@ -153,6 +156,7 @@ internal fun DestinationSheets(
             modifier = Modifier.fillMaxWidth().weight(1f),
             // The phone has no right stripe, so the notification center opens from here.
             notificationsUnread = unread,
+            onOpenSource = onOpenSource,
             onOpenNotifications = {
                 state.moreOpen = false
                 state.selectRightPanel(NOTIFICATIONS_TOOL_WINDOW)
@@ -184,6 +188,8 @@ internal fun MoreSheetContent(
     notificationsUnread: Int = 0,
     /** Opens the Notifications tool window; null leaves its row out. */
     onOpenNotifications: (() -> Unit)? = null,
+    /** Opens the source-control panel; null leaves its row out. */
+    onOpenSource: (() -> Unit)? = null,
 ) {
     UiPluginHost.ensureLoaded()
     val actions = UiActionRegistry.forPlace(UiActionPlaces.MORE_MENU, host)
@@ -196,6 +202,7 @@ internal fun MoreSheetContent(
             actionIcon("bell"), stringResource(Res.string.notif_title), stringResource(Res.string.notif_more_row_desc),
             badge = notificationsUnread, onClick = onOpenNotifications,
         )
+        if (onOpenSource != null) MoreRow(CaIcons.gitBranch, stringResource(Res.string.edbottomnav_source), "", onClick = onOpenSource)
         actions.forEach { a ->
             MoreRow(actionIcon(a.iconId), localizedUiActionText(a), localizedUiActionDescription(a) ?: "") { a.perform(host) }
         }
